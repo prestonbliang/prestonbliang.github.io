@@ -172,7 +172,7 @@ dialog{pointer-events:auto}
     <p class="lede">At a first meeting you usually write a little HTML and watch it show up on screen. You can try that here.</p>
     <div class="tray">
       <div class="edbar" id="presets"></div>
-      <textarea id="code" spellcheck="false" aria-label="HTML and CSS code editor"></textarea>
+      <textarea data-lenis-prevent id="code" spellcheck="false" aria-label="HTML and CSS code editor"></textarea>
       <div class="pot"><div id="pv"></div></div>
       <div class="rim"><i>your pot</i> live preview<span id="chars">0 chars</span></div>
     </div>
@@ -462,8 +462,8 @@ function prog(){const max=Math.max(1,document.documentElement.scrollHeight-inner
  nodes.forEach((g,k)=>{g.querySelector('.lf').style.transform=`scale(${k<=cur?1:0})`;g.querySelector('.bud').style.transform=`scale(${k===cur?0:k<cur?1:.55})`;g.querySelector('.bud').style.opacity=k<=cur?1:.5;g.querySelector('.fl').style.transform=`scale(${k===cur?1:0})`});
  rbtn.forEach((b,i)=>b.setAttribute('aria-current',i===cur));
  vines.forEach(drawVine)}
-addEventListener('scroll',prog,{passive:true});addEventListener('resize',prog);
-const vineObs=new ResizeObserver(()=>requestAnimationFrame(prog));vines.forEach(v=>vineObs.observe(v.pk));
+const progBar=()=>{const max=Math.max(1,document.documentElement.scrollHeight-innerHeight);$('#bar').style.transform=`scaleX(${Math.min(1,scrollY/max)})`};let pq=0;addEventListener('scroll',()=>{if(pq)return;pq=1;requestAnimationFrame(()=>{pq=0;progBar()})},{passive:true});addEventListener('resize',progBar);prog();
+const vineObs=new ResizeObserver(()=>requestAnimationFrame(progBar));vines.forEach(v=>vineObs.observe(v.pk));
 prog();
 
 /* petals */
@@ -593,7 +593,7 @@ function drawSched(force){const box=$('#sched'),up=upcoming();
  const form=canEdit?`<form class="wform" id="wform"><b class="hand" style="color:var(--sun)">${editing?'edit workshop':'add a workshop'}</b>
   <label>Title<input id="wTitle" maxlength="80" required placeholder="Intro to Arduino"></label>
   <div class="wrow"><label>Date<input id="wDate" type="date" required></label><label>Time<input id="wTime" maxlength="40" value="Lunch"></label><label>Room<input id="wRoom" maxlength="40" value="G112"></label></div>
-  <label>What we'll do<textarea id="wAbout" maxlength="300" rows="2" placeholder="Wire up your first LED and make it blink."></textarea></label>
+  <label>What we'll do<textarea data-lenis-prevent id="wAbout" maxlength="300" rows="2" placeholder="Wire up your first LED and make it blink."></textarea></label>
   <div class="wrow"><button class="leafbtn" id="wSave" type="submit">${editing?'Save changes':'Add to schedule'}</button>${editing?'<button class="leafbtn ghost2" id="wCancel" type="button">Cancel</button>':''}<span id="wMsg" class="wmsg" aria-live="polite"></span></div></form>`:'';
  const list=up.length?up.map(w=>`<article class="wk sk" style="--c:#c8e06b"><div class="wt"><span>${esc(fmtW(w.date))}</span><span>${esc(w.time||'Lunch')} · ${esc(w.room||'G112')}</span></div><h3>${esc(w.title)}</h3>${w.about?`<p>${esc(w.about)}</p>`:''}${canEdit&&w.id?`<div class="wrow"><button class="mini" data-ed="${esc(w.id)}" type="button">Edit</button><button class="mini" data-del="${esc(w.id)}" type="button">Remove</button></div>`:''}</article>`).join('')
   :`<p class="empty">No workshops on the calendar right now. New ones show up here and get announced at meetings.</p>`;
@@ -697,12 +697,12 @@ function tstep(){tg.clearRect(0,0,innerWidth,innerHeight);for(let i=trail.length
   sv.innerHTML=html;
   paths=[...sv.querySelectorAll('.sv')].map(el=>{const L=el.getTotalLength(),smp=[];for(let i=0;i<=80;i++){const pt=el.getPointAtLength(L*i/80);smp.push([pt.y,L*i/80])}el.style.strokeDasharray=L;el.style.strokeDashoffset=L;return{el,L,smp,shown:-1}});
   const els=[...sv.querySelectorAll('.sd')];deco.forEach((d,i)=>{d.el=els[i];d.g=-1});front=-1;tick()}
- function tick(){const f=reduce?1e9:scrollY+innerHeight*.9;if(Math.abs(f-front)<4)return;front=f;const fs=reduce?1e9:scrollY+innerHeight*1.6;
+ function tick(){const f=1e9;if(Math.abs(f-front)<4)return;front=f;const fs=1e9;
   for(const p of paths){const s=p.smp,f=fs;let len;if(f>=s[s.length-1][0])len=p.L;else if(f<=s[0][0])len=0;else{for(let i=1;i<s.length;i++)if(s[i][0]>=f){const a=s[i-1],b=s[i];len=a[1]+(b[1]-a[1])*((f-a[0])/Math.max(1,b[0]-a[0]));break}}
    if(Math.abs(len-p.shown)>1){p.shown=len;p.el.style.strokeDashoffset=p.L-len}}
   for(const d of deco){const g=f>d.y+10?1:0;if(g!==d.g){d.g=g;d.el.style.transform=`scale(${g})`}}}
  let rt;const rebuild=()=>{clearTimeout(rt);rt=setTimeout(build,180)};
- addEventListener('scroll',()=>requestAnimationFrame(tick),{passive:true});addEventListener('resize',rebuild);
+ addEventListener('scroll',window.raf1?raf1(tick):()=>requestAnimationFrame(tick),{passive:true});addEventListener('resize',rebuild);
  const sideObs=new ResizeObserver(rebuild);sideObs.observe(document.querySelector('main'));
  build()}
 
@@ -719,7 +719,7 @@ addEventListener('scroll',()=>{if(scrollY>innerHeight*.5)(document.getElementByI
 body{background:#0b120e;color:#eef2ea}
 h1,h2,h3{font-variation-settings:normal;letter-spacing:-.01em}
 #ruler,#hint,#loader,#tip,#nogl{display:none!important}
-#bar{height:2px;background:rgba(255,255,255,.85)}
+#bar{height:2px;width:100%;background:rgba(255,255,255,.85);transform:scaleX(0);transform-origin:0 50%;will-change:transform}
 
 /* stage */
 #stage{position:fixed;inset:0;z-index:0;overflow:hidden;background:#0b120e;pointer-events:none}
@@ -731,12 +731,17 @@ h1,h2,h3{font-variation-settings:normal;letter-spacing:-.01em}
 #living{position:absolute;inset:0;width:100%;height:100%;display:block}
 #film{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:62% 50%;opacity:0;transition:opacity .8s;z-index:1}
 #stage.filming #film{opacity:1}
+#filmgl{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1;opacity:0;transition:opacity .6s}
+#stage.glfilm #filmgl{opacity:1}
+#stage.glfilm #film{opacity:.001!important}
+#stage.filming .sc,#stage.glfilm .sc{display:none!important}
+html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
 #stage.filming #living{visibility:hidden}
 #motes{z-index:2}.scrim{z-index:3}.grain{z-index:4}
 
 #stage.gl .sc{display:none}
 .scrim{position:absolute;inset:0;background:linear-gradient(90deg,rgba(5,9,7,var(--sa,.55)) 0,rgba(5,9,7,calc(var(--sa,.55)*.55)) 34%,rgba(5,9,7,0) 64%),radial-gradient(130% 100% at 62% 50%,rgba(0,0,0,0) 52%,rgba(0,0,0,.5))}
-.grain{position:absolute;inset:-60px;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 1.4s steps(5) infinite}
+.grain{position:absolute;inset:-60px;opacity:.08;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");}
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-22px,14px)}40%{transform:translate(18px,-26px)}60%{transform:translate(-12px,-8px)}80%{transform:translate(24px,20px)}100%{transform:translate(0,0)}}
 @media(max-width:760px){.scrim{background:linear-gradient(0deg,rgba(5,9,7,calc(var(--sa,.55) + .2)) 0,rgba(5,9,7,calc(var(--sa,.55)*.5)) 48%,rgba(5,9,7,.12) 100%)}}
 
@@ -756,8 +761,8 @@ h1,h2,h3{font-variation-settings:normal;letter-spacing:-.01em}
 .top::before{content:"";position:fixed;left:0;right:0;top:0;height:96px;background:linear-gradient(rgba(5,9,7,.55),rgba(5,9,7,0));pointer-events:none;z-index:-1}
 .big .l.s{font-size:.33em;line-height:1.3;font-style:italic;font-weight:400;letter-spacing:0;margin:.2em 0 .1em .16em}
 .big em{font-style:italic;font-weight:500}
-.big .w,.say .sub{display:inline-block;opacity:0;filter:blur(16px);transform:translateY(.32em);transition:opacity 1.1s cubic-bezier(.2,.7,.1,1),filter 1.2s cubic-bezier(.2,.7,.1,1),transform 1.2s cubic-bezier(.2,.7,.1,1);transition-delay:calc(var(--i,0)*85ms)}
-.say.in .w,.say.in .sub{opacity:1;filter:blur(0);transform:none}
+.big .w,.say .sub{display:inline-block;opacity:0;transform:translateY(.5em) rotate(2deg);transform-origin:0 100%;transition:opacity 1s cubic-bezier(.2,.7,.1,1),transform 1.2s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--i,0)*85ms)}
+.say.in .w,.say.in .sub{opacity:1;transform:none}
 .say .sub{margin-top:30px;font:500 15px/1.5 "DM Sans",system-ui,sans-serif;color:rgba(247,244,236,.8);letter-spacing:.01em;max-width:44ch}
 .say .sub b{color:#fff;font-weight:700}
 .cue{position:absolute;left:0;bottom:6vh;display:flex;align-items:center;gap:10px;font:italic 400 15px var(--head);color:rgba(247,244,236,.75)}
@@ -873,11 +878,14 @@ main .wk{--cbg:rgba(10,16,12,.82);background:var(--cbg);border-color:rgba(255,25
 .wk.pix::before{background:linear-gradient(180deg,rgba(10,16,12,0) 0,rgba(10,16,12,0) 78px,rgba(10,16,12,.7) 122px,rgba(10,16,12,.82) 152px)}
 .roots>li{background:transparent}
 .perks ul li{padding-top:2px}
-.fl{will-change:transform,opacity,filter;transition:opacity .9s cubic-bezier(.2,.7,.1,1),filter .9s cubic-bezier(.2,.7,.1,1)}
-.fl:not(.seen){opacity:0;filter:blur(10px)}
+.fl{will-change:transform;transition:opacity .9s cubic-bezier(.2,.7,.1,1)}
+.fl:not(.seen){opacity:0}
 @media (prefers-reduced-motion:reduce){.fl,.fl:not(.seen){opacity:1;filter:none;transform:none!important}}
 @media (prefers-reduced-motion:reduce){.grain{animation:none}.big .w,.say .sub{opacity:1;filter:none;transform:none;transition:none}}
 </style>
+<script>
+window.raf1=f=>{let q=0;return()=>{if(q)return;q=1;requestAnimationFrame(()=>{q=0;f()})}};
+</script>
 <script>
 /* ---------- scenes that move with the scroll ---------- */
 {
@@ -919,13 +927,13 @@ function frame(){
  W8.fill(0);W8[cur]=1-rev;W8[nxt]+=rev;if(nxt===cur)W8[cur]=1;
 }
 const W8=new Array(7).fill(0);
-addEventListener('scroll',()=>requestAnimationFrame(frame),{passive:true});
+addEventListener('scroll',raf1(frame),{passive:true});
 frame();
 
 /* drifting particles in front of each scene: mist, dew, dust, leaves, petals, embers, fireflies */
 const cv=document.getElementById('motes'),cx=cv.getContext('2d');
 let W=0,H=0,DPR=1;
-const size=()=>{DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)};
+const size=()=>{DPR=1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0)};
 size();addEventListener('resize',size);
 const sprite=(rgb,soft)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,`rgba(${rgb},1)`);gr.addColorStop(soft,`rgba(${rgb},.35)`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.fillRect(0,0,64,64);return c};
 const SP={mist:sprite('235,250,246',.2),dew:sprite('255,255,255',.25),dust:sprite('255,214,150',.3),ember:sprite('255,110,80',.3),fly:sprite('214,255,120',.22)};
@@ -971,22 +979,24 @@ if(!reduceM)requestAnimationFrame(tick);
 {const reduceF=matchMedia('(prefers-reduced-motion: reduce)').matches,stageEl=document.getElementById('stage');
  const SEL='#seed .label,#seed .cta,.tray,.roots>li,.wk,#wt,#wf,.perks ul>li,.steps>li,#gardener .lede,#contact .mailbig,#contact .crow,.topics,#forest .foot';
  let items=[];const collect=()=>{items=[...document.querySelectorAll(SEL)].map((el,i)=>{el.classList.add('fl');const d=el._d||(el._d=.25+((i*0.6180339)%1)*.75);return{el,d,s:(i%2?1:-1)}})};
- collect();new MutationObserver(()=>requestAnimationFrame(collect)).observe(document.querySelector('main'),{childList:true,subtree:true});
+ collect();new MutationObserver(()=>requestAnimationFrame(()=>{collect();fly.dirty=1;fly()})).observe(document.querySelector('main'),{childList:true,subtree:true});
  const pks=[...document.querySelectorAll('main .pk')];
  function fly(){const vh=innerHeight;
-  for(const it of items){const r=it.el.getBoundingClientRect();if(r.bottom<-200||r.top>vh+200)continue;
-   const rel=(r.top+r.height/2-vh/2)/vh;
-   if(rel<.42)it.el.classList.add('seen');
+  const sy=scrollY;if(!items.length)return;
+  if(!items[0].top||fly.dirty){for(const it of items){const t=it.el.style.transform;it.el.style.transform='none';const r=it.el.getBoundingClientRect();it.top=r.top+sy;it.h=r.height;it.el.style.transform=t}fly.dirty=0}
+  for(const it of items){const top=it.top-sy;if(top+it.h<-200||top>vh+200)continue;
+   const rel=(top+it.h/2-vh/2)/vh;
+   if(rel<.42&&!it.seen){it.seen=1;it.el.classList.add('seen')}
    if(!reduceF)it.el.style.transform=`translate3d(0,${(rel*it.d*110).toFixed(1)}px,0) rotate(${(rel*it.d*it.s*2.2).toFixed(2)}deg)`}
-  let cd=0;for(const p of pks){const r=p.getBoundingClientRect();const ov=Math.min(r.bottom,vh*.85)-Math.max(r.top,vh*.15);if(ov>0)cd=Math.max(cd,Math.min(1,ov/(vh*.35)))}
+  let cd=0;for(const p of pks){const top=p._t-sy,b=top+p._h;const ov=Math.min(b,vh*.85)-Math.max(top,vh*.15);if(ov>0)cd=Math.max(cd,Math.min(1,ov/(vh*.35)))}
   stageEl.style.setProperty('--cd',cd.toFixed(3))}
- addEventListener('scroll',()=>requestAnimationFrame(fly),{passive:true});addEventListener('resize',fly);setTimeout(fly,50);fly()}
+ const remeasure=()=>{fly.dirty=1;for(const p of pks){const r=p.getBoundingClientRect();p._t=r.top+scrollY;p._h=r.height}fly()};new ResizeObserver(remeasure).observe(document.querySelector('main'));addEventListener('scroll',raf1(fly),{passive:true});addEventListener('resize',remeasure);setTimeout(remeasure,50);remeasure()}
 </script>
 <script>
 /* ---------- the film: one continuous camera move, scrubbed by the scroll ---------- */
 {
 const stage=document.getElementById('stage'),reduceM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const SEG=window.FILM_SEG||5;                    /* seconds of film per chapter */
+let SEG=5;                    /* seconds of film per chapter */
 const chs=[...document.querySelectorAll('main > .ch')];
 const vid=document.createElement('video');vid.id='film';vid.muted=true;vid.playsInline=true;vid.preload='auto';vid.setAttribute('muted','');vid.setAttribute('playsinline','');
 const small=Math.min(innerWidth,innerHeight)<700;
@@ -994,165 +1004,78 @@ vid.src=small?'video/film-480.mp4':'video/film-720.mp4';
 stage.insertBefore(vid,stage.querySelector('#motes'));
 let dur=0,target=0,shown=-1,seeking=false,ok=false;
 /* where in the film the scroll is: each chapter owns SEG seconds; within it, the film holds on the scene while the words and panels are on screen, then runs the camera move into the next scene */
+let G=[];const geo=()=>{G=chs.map(ch=>{const pk=ch.querySelector('.pk');return{top:ch.offsetTop,h:ch.offsetHeight,pe:pk?pk.offsetTop+pk.offsetHeight:0,pk:!!pk}})};geo();addEventListener('resize',geo);new ResizeObserver(geo).observe(document.querySelector('main'));
 const film=()=>{const vh=innerHeight,c=scrollY+vh*.5;let t=0;
- for(let i=0;i<chs.length;i++){const ch=chs[i],top=ch.offsetTop,h=ch.offsetHeight;
-  if(c<top+h||i===chs.length-1){const k=Math.min(i,Math.floor(dur/SEG)-1);if(k<0)return 0;
-   const pk=ch.querySelector('.pk'),hold=Math.min(pk?pk.offsetTop+pk.offsetHeight+vh*.25:top+h*.55,top+h-vh*.6);
+ for(let i=0;i<G.length;i++){const g=G[i],top=g.top,h=g.h;
+  if(c<top+h||i===G.length-1){const k=Math.min(i,Math.floor(dur/SEG)-1);if(k<0)return 0;
+   const hold=Math.min(g.pk?g.pe+vh*.25:top+h*.55,top+h-vh*.6);
    /* while the words and panels are on screen the camera drifts through the start of the clip; after them comes the big move */
    const e=c<hold?Math.max(0,(c-top)/(hold-top))*.3:.3+Math.min(1,(c-hold)/(top+h-hold))*.7;
    t=Math.min(dur-.05,(k+(i>k?1:e))*SEG);return t}}
  return t};
-const step=()=>{if(!ok||seeking)return;const d=target-vid.currentTime;if(Math.abs(d)<1/60)return;
- seeking=true;vid.currentTime=Math.abs(d)>.6?target:vid.currentTime+d*.35};
-vid.addEventListener('seeked',()=>{seeking=false;step()});
-vid.addEventListener('loadedmetadata',()=>{dur=vid.duration||0;ok=dur>0;target=film();try{vid.currentTime=target}catch(e){}});
+/* every frame of the film is a keyframe, so a seek only decodes one picture; the time eases toward the scroll so motion stays smooth */
+let eased=0;const step=()=>{if(!ok)return;eased+=(target-eased)*.5;if(Math.abs(target-eased)<.004)eased=target;
+ if(seeking)return;if(Math.abs(eased-vid.currentTime)<1/48)return;seeking=true;vid.currentTime=eased};
+vid.addEventListener('seeked',()=>{seeking=false});
+vid.addEventListener('loadedmetadata',()=>{dur=vid.duration||0;ok=dur>0;SEG=dur/Math.max(1,Math.round(dur/5));target=eased=film();try{vid.currentTime=target}catch(e){}});
 vid.addEventListener('loadeddata',()=>{stage.classList.add('filming')});
 vid.addEventListener('error',()=>{vid.remove()});
 const tick=()=>{if(ok){target=film();step()}requestAnimationFrame(tick)};requestAnimationFrame(tick);
 }
 </script>
-<script src="three.min.js"></script>
+<script src="lenis.min.js"></script>
 <script>
-/* ---------- living scenes in 3D: each picture is lifted onto its own depth, and the camera flies around it ---------- */
+/* ---------- smooth scrolling, and the film drawn on the GPU with a lens that reacts to speed ---------- */
 {
-const stage=document.getElementById('stage'),reduceM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(window.THREE&&!reduceM){
-const NAMES=['seed','sprout','roots','branches','bloom','alone','forest'];
-/* ox: framing on narrow screens; fx/fy: the subject; cam: yaw (how far it swings around), pitch, roll */
-const K=[
- {ox:.62,fx:.63,fy:.55,wind:0,   flow:.032,fog:[.80,.98,.95],fa:.30,sun:[.25,-.1],ray:.10,glow:1,cam:[.62,.22,.05]},
- {ox:.66,fx:.67,fy:.45,wind:.007,flow:.045,fog:[1,1,1],     fa:.10,sun:[.8,-.15],ray:.08,glow:0,cam:[.7,.3,-.04]},
- {ox:.66,fx:.68,fy:.40,wind:.004,flow:.012,fog:[1,.86,.6],   fa:.06,sun:[.64,-.12],ray:.30,glow:0,cam:[.55,-.32,.06]},
- {ox:.60,fx:.62,fy:.44,wind:.0075,flow:.02,fog:[1,1,1],     fa:.0, sun:[.74,.36],ray:.34,glow:0,cam:[.5,.24,.16]},
- {ox:.62,fx:.64,fy:.45,wind:.009,flow:.016,fog:[1,.86,.92], fa:.10,sun:[.08,.12],ray:.12,glow:0,cam:[.78,.14,-.07]},
- {ox:.64,fx:.64,fy:.48,wind:.007,flow:.05,fog:[1,.42,.3],   fa:.34,sun:[.62,.62],ray:.0, glow:0,cam:[.8,.12,.04]},
- {ox:.60,fx:.56,fy:.46,wind:.005,flow:.024,fog:[.78,1,.82], fa:.16,sun:[.47,-.1],ray:.28,glow:0,cam:[.6,.26,-.05]}];
-const PW=1464/823,DZ=.62,GX=200,GY=112,FOV=34;
-const cv=document.createElement('canvas');cv.id='living';stage.insertBefore(cv,stage.querySelector('#motes'));
-let R=null;try{R=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:false,powerPreference:'high-performance'})}catch(e){}
-if(!R){cv.remove()}else{
-R.outputColorSpace=THREE.LinearSRGBColorSpace;R.toneMapping=THREE.NoToneMapping;R.setClearColor(0x0b120e,1);
-const NOISE=`float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-vec2 h2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
-mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
-float ss(float a,float b,float x){return smoothstep(a,b,x);}`;
-/* the lifted picture: wind in leaves and petals, flowing mist and sky, fog, light shafts, and a glowing seed */
-const FG_V=`attribute float edge;varying vec2 vU;varying float vE;void main(){vU=uv;vE=edge;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
-const FG_F=`precision highp float;varying vec2 vU;varying float vE;uniform sampler2D tx,mp;uniform float T;uniform vec4 Q,RR;uniform vec3 F;uniform vec2 S,FC;
-${NOISE}
-void main(){vec2 u=vU;vec3 m=texture2D(mp,u).rgb;
- float g=.55+.45*sin(T*.9+u.x*4.+fbm(u*2.+T*.1)*3.);
- u+=(vec2(n(u*9.+vec2(T*.8,0.)),n(u*9.+vec2(3.1,T*.7)))-.5)*m.g*Q.x*(.5+g);
- u+=(vec2(fbm(u*3.+vec2(T*.045,T*.01)),fbm(u*3.+vec2(5.2,-T*.03)))-.5)*m.b*Q.y;
- u=clamp(u,.001,.999);vec3 c=texture2D(tx,u).rgb;
- float fo=fbm(u*vec2(2.2,4.)+vec2(T*.035,T*.008))*fbm(u*vec2(1.3,2.)-vec2(T*.02,0.));c+=F*fo*(.35+.65*m.b)*Q.w;
- vec2 q=(u-S)*vec2(${PW.toFixed(4)},1.);float l=length(q);vec2 dr=q/max(l,1e-4);
- float rays=pow(n(dr*5.+vec2(T*.22,0.))*n(dr*13.-vec2(0.,T*.31)),1.6)*smoothstep(1.6,.05,l);c+=vec3(1.,.95,.82)*rays*RR.z*(.6+.4*sin(T*.5));
- if(RR.w>.5){float sd=length((u-FC)*vec2(${PW.toFixed(4)},1.));c+=vec3(.45,1.,.88)*exp(-sd*sd*260.)*(.22+.16*sin(T*1.7));}
- float a=1.-ss(.06,.15,vE);
- if(a<.02)discard;gl_FragColor=vec4(c,a);}`;
-const scenes=[],ready=[];
-const tl=new THREE.TextureLoader();
-const lt=src=>new Promise(res=>tl.load(src,t=>{t.colorSpace=THREE.NoColorSpace;t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;res(t)},undefined,()=>res(null)));
-const li=src=>new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src});
-function build(i,photo,map,bg,mi){
- const c=document.createElement('canvas');c.width=mi.width;c.height=mi.height;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(mi,0,0);const D=x.getImageData(0,0,c.width,c.height).data,MW=c.width,MH=c.height;
- const dAt=(u,v)=>{const fx=Math.min(MW-1.001,Math.max(0,u*(MW-1))),fy=Math.min(MH-1.001,Math.max(0,(1-v)*(MH-1))),x0=fx|0,y0=fy|0,ax=fx-x0,ay=fy-y0,p=(xx,yy)=>D[(yy*MW+xx)*4]/255;
-  return (p(x0,y0)*(1-ax)+p(x0+1,y0)*ax)*(1-ay)+(p(x0,y0+1)*(1-ax)+p(x0+1,y0+1)*ax)*ay};
- const EX=1.5,geo=new THREE.PlaneGeometry(PW*EX,EX,GX,GY),pos=geo.attributes.position,uv=geo.attributes.uv,N=pos.count,dd=new Float32Array(N),edge=new Float32Array(N);
- for(let k=0;k<N;k++){const mir=t=>{t=Math.abs(t);t=t%2;return t>1?2-t:t},U0=mir((uv.getX(k)-.5)*EX+.5),V0=mir((uv.getY(k)-.5)*EX+.5);uv.setXY(k,U0,V0);const d=dAt(U0,V0);dd[k]=d;pos.setZ(k,(d-.35)*DZ)}
- const row=GX+1;for(let k=0;k<N;k++){const xk=k%row,yk=(k/row)|0;let e=0;for(const[ox,oy]of[[1,0],[-1,0],[0,1],[0,-1]]){const x2=xk+ox,y2=yk+oy;if(x2<0||x2>GX||y2<0||y2>GY)continue;e=Math.max(e,Math.abs(dd[k]-dd[y2*row+x2]))}edge[k]=e}
- geo.setAttribute('edge',new THREE.BufferAttribute(edge,1));
- const k=K[i];
- const mat=new THREE.ShaderMaterial({vertexShader:FG_V,fragmentShader:FG_F,transparent:true,
-  uniforms:{tx:{value:photo},mp:{value:map},T:{value:0},Q:{value:new THREE.Vector4(k.wind,k.flow,0,k.fa)},RR:{value:new THREE.Vector4(k.sun[0],1-k.sun[1],k.ray,k.glow)},F:{value:new THREE.Vector3(...k.fog)},S:{value:new THREE.Vector2(k.sun[0],1-k.sun[1])},FC:{value:new THREE.Vector2(k.fx,1-k.fy)}}});
- const sc=new THREE.Scene();
- const back=new THREE.Mesh(new THREE.PlaneGeometry(PW*7,7),new THREE.MeshBasicMaterial({map:bg,depthWrite:false}));back.position.z=-DZ*.6-.5;sc.add(back);
- const fg=new THREE.Mesh(geo,mat);sc.add(fg);
- scenes[i]={sc,mat,fz:(dAt(k.fx,1-k.fy)-.35)*DZ};ready[i]=true}
-const loadScene=i=>Promise.all([lt(stage.querySelectorAll('.sc img')[i].currentSrc||stage.querySelectorAll('.sc img')[i].src),lt(`img/scenes/${NAMES[i]}-map.webp`),lt(`img/scenes/${NAMES[i]}-bg.webp`),li(`img/scenes/${NAMES[i]}-map.webp`)]).then(([p,m,b,mi])=>{if(p&&m&&b&&mi)build(i,p,m,b,mi)});
-const cam=new THREE.PerspectiveCamera(FOV,1,.01,20);
-let W=1,H=1,scale=Math.min(1.5,devicePixelRatio||1);
-const rtOpt={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true};
-const rtA=new THREE.WebGLRenderTarget(4,4,rtOpt),rtB=new THREE.WebGLRenderTarget(4,4,rtOpt);
-/* the transition pass: swirls, white-outs, earth bands, petal vortices, burns and cloud portals, done on the two rendered views */
-const CF=`precision highp float;varying vec2 v;uniform sampler2D rA,rB;uniform vec2 res,fa,fb;uniform float T,rev,TR;
-${NOISE}
-vec2 asp(){return vec2(res.x/res.y,1.);}
-vec2 swirl(vec2 p,vec2 c,float a,float z,float tw){vec2 q=(p-c)*asp();float l=length(q);q=rot(a+tw*pow(max(0.,1.-l/1.1),2.))*q/z;return c+q/asp();}
-vec3 A_(vec2 p){return texture2D(rA,clamp(p,.001,.999)).rgb;}vec3 B_(vec2 p){return texture2D(rB,clamp(p,.001,.999)).rgb;}
-vec3 rushA(vec2 p,vec2 c,float k){vec3 s=vec3(0.);for(int i=0;i<8;i++){float t=float(i)/7.;s+=A_(c+(p-c)*(1.-k*t));}return s/8.;}
-vec3 spinA(vec2 p,vec2 c,float k){vec3 s=vec3(0.);vec2 q=(p-c)*asp();for(int i=0;i<8;i++){float t=(float(i)/7.-.5)*k;s+=A_(c+rot(t)*q/asp());}return s/8.;}
-vec3 spinB(vec2 p,vec2 c,float k){vec3 s=vec3(0.);vec2 q=(p-c)*asp();for(int i=0;i<8;i++){float t=(float(i)/7.-.5)*k;s+=B_(c+rot(t)*q/asp());}return s/8.;}
-vec3 strA(vec2 p,vec2 d){vec3 s=vec3(0.);for(int i=0;i<8;i++){s+=A_(p+d*(float(i)/7.-.5));}return s/8.;}
-vec3 strB(vec2 p,vec2 d){vec3 s=vec3(0.);for(int i=0;i<8;i++){s+=B_(p+d*(float(i)/7.-.5));}return s/8.;}
-void main(){float r=rev;vec2 A=asp();vec3 c;
- if(r<=0.){c=A_(v);}
- else if(TR<.5){float e=r*r;vec2 sa=swirl(v,fa,e*3.4,1.+e*2.,e*5.);vec3 a=mix(A_(sa),spinA(sa,fa,.6*r),ss(.1,.55,r));
-  float sd=length((v-fa)*A);a+=vec3(.75,1.,.95)*exp(-sd*sd*(28.*(1.-r)+.4))*ss(.1,.7,r)*1.6;
-  float q=1.-r;vec3 b=B_(swirl(v,fb,-q*q*3.4,1.+q*q*.8,-q*q*4.));
-  float wh=ss(.38,.62,r)*(1.-ss(.66,.98,r));c=mix(a,vec3(.97,1.,.98),ss(.3,.6,r));c=mix(c,b,ss(.58,.95,r));c=mix(c,vec3(1.),wh*.85);}
- else if(TR<1.5){vec2 sa=v+vec2(0.,-r*.5);vec3 a=mix(A_(sa),strA(sa,vec2(0.,.07*r)),ss(.1,.6,r));
-  vec2 sb=v+vec2(0.,(1.-r)*.5);vec3 b=mix(B_(sb),strB(sb,vec2(0.,.07*(1.-r))),ss(.4,.9,1.-r));
-  float e=-.25+r*1.5+(fbm(vec2(v.x*7.,T*.2))-.5)*.16;float y=v.y;float band=ss(e-.14,e-.04,y)*(1.-ss(e,e+.02,y));
-  c=y<e-.04?b:a;vec3 soil=vec3(.16,.1,.06)*(.6+.8*fbm(v*vec2(40.,26.)+vec2(0.,r*6.)));c=mix(c,soil,band);c*=1.-.35*ss(e-.3,e-.04,y)*(1.-ss(e-.04,e,y));}
- else if(TR<2.5){vec2 sa=v+vec2(0.,r*.52);vec3 a=mix(A_(sa),strA(sa,vec2(0.,.07*r)),ss(.1,.6,r));
-  float q=1.-r;vec2 sb=swirl(v-vec2(0.,q*.4),vec2(.5,.35),-q*q*2.6,1.+q*.6,-q*2.);vec3 b=mix(B_(sb),spinB(sb,vec2(.5),.5*q),ss(.2,.9,q));
-  float e=1.25-r*1.5+(fbm(vec2(v.x*7.,T*.2))-.5)*.16;float y=v.y;c=y>e+.03?b:a;
-  float edge=1.-ss(.0,.09,abs(y-e));c=mix(c,vec3(.14,.09,.05),edge*ss(.0,.02,y-e+.03)*.7);
-  c+=vec3(1.,.93,.74)*ss(.0,.5,y-e)*exp(-(y-e)*4.)*(1.-ss(.75,1.,r))*1.3;}
- else if(TR<3.5){vec2 sv=swirl(v,vec2(.5),r*1.2,1.+r*.4,r*4.);
-  vec2 g=((sv-.5)*A*rot(T*.05+r*2.5))*vec2(11.,9.);vec2 id=floor(g),fp=fract(g);float md=9.,cid=0.;
-  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(float(i),float(j));vec2 pt=h2(id+o);vec2 dd=o+pt-fp;float dl=dot(dd,dd);if(dl<md){md=dl;cid=h(id+o);}}
-  float rad=length((v-.5)*A);float th=r*1.8-.5-rad*.7;float flip=ss(cid-.06,cid+.06,th);
-  vec3 a=mix(A_(sv),spinA(sv,vec2(.5),.5*r),ss(.2,.8,r));float q=1.-r;vec3 b=B_(swirl(v,vec2(.5),-q*1.2,1.+q*.3,-q*3.));
-  float petal=ss(.0,.5,th-cid+.12)*(1.-ss(.5,1.,th-cid+.12));c=mix(a,b,flip);c=mix(c,vec3(1.,.82,.88),petal*(1.-sqrt(md))*.75);}
- else if(TR<4.5){vec3 a=A_(swirl(v,vec2(.5),r*.18,1.+r*.1,0.));vec3 b=B_(swirl(v,vec2(.5),-(1.-r)*.22,1.+.15*(1.-r),0.));
-  float nn=fbm(v*vec2(3.6,2.6)+vec2(0.,T*.05))*.75+length((v-.5)*A)*.28;float t=-.12+r*1.38;
-  float burnt=1.-ss(t-.015,t+.015,nn);float edge=ss(t-.07,t,nn)*(1.-ss(t,t+.05,nn));float chr=ss(t+.16,t,nn)*(1.-burnt);
-  a*=1.-chr*.75;c=mix(a,b,burnt);c+=mix(vec3(1.,.25,.05),vec3(1.,.85,.4),edge)*edge*2.2;c+=vec3(1.,.3,.1)*ss(t+.12,t,nn)*(1.-burnt)*.25;}
- else{float e=r*r;vec2 sa=swirl(v,fa,e*1.6,1.+e*.8,e*2.5);vec3 a=mix(A_(sa),rushA(sa,fa,.14*r),ss(.2,.8,r));
-  float q=1.-r;vec2 sb=swirl(v,fa,-q*6.2832,1.+q*1.2,-q*3.);vec3 b=mix(B_(sb),spinB(sb,vec2(.5),.8*q),ss(.3,1.,q));
-  vec2 d=(v-fa)*A;float ee=length(d)+(fbm(d*3.+T*.12)-.5)*.32;float R0=r*r*2.4;
-  float ins=1.-ss(R0-.05,R0,ee);float rim=ss(R0-.2,R0-.03,ee)*(1.-ss(R0-.03,R0+.14,ee));
-  c=mix(a,b,ins);float cl=fbm(d*6.-T*.2);c=mix(c,vec3(.92,1.,.94)*(.75+.35*cl),rim*ss(.0,.08,r)*(.55+.45*cl));}
- vec2 vv=v-.5;c*=1.-dot(vv,vv)*.55;gl_FragColor=vec4(c,1.);}`;
-const comp=new THREE.ShaderMaterial({vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:CF,depthTest:false,depthWrite:false,
- uniforms:{rA:{value:rtA.texture},rB:{value:rtB.texture},res:{value:new THREE.Vector2()},fa:{value:new THREE.Vector2(.6,.5)},fb:{value:new THREE.Vector2(.6,.5)},T:{value:0},rev:{value:0},TR:{value:0}}});
-const cScene=new THREE.Scene(),cCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);cScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),comp));
-const size=()=>{W=Math.max(1,Math.round(innerWidth*scale));H=Math.max(1,Math.round(innerHeight*scale));R.setPixelRatio(1);R.setSize(W,H,false);rtA.setSize(W,H);rtB.setSize(W,H);comp.uniforms.res.value.set(W,H)};
-addEventListener('resize',size);
-const tmp=new THREE.Vector3();
-/* where the camera is: it swings around the subject (yaw), cranes (pitch), banks (roll) and pushes in as you scroll */
-function place(i,lp,T,dolly,yawOff){
- const k=K[i],s=scenes[i],asp=W/H,t=Math.tan(FOV*Math.PI/360);
- let dist=.5/t;if(asp>PW)dist=(PW/asp)*.5/t;dist*=.74;
- const visW=2*dist*t*asp,Lx=asp<PW?(k.ox-.5)*Math.max(0,PW*.92-visW):0,Lz=s.fz*.6;
- const kk=lp-.5,yaw=k.cam[0]*kk*1.35+Math.sin(T*.11)*.05+yawOff,pitch=k.cam[1]*kk*1.1+Math.cos(T*.09)*.035,roll=k.cam[2]*kk*2+Math.sin(T*.07)*.012;
- const rad=dist*(1.+.2*(1-lp))*dolly;
- cam.aspect=asp;cam.updateProjectionMatrix();
- cam.position.set(Lx+rad*Math.sin(yaw)*Math.cos(pitch),rad*Math.sin(pitch),Lz+rad*Math.cos(yaw)*Math.cos(pitch));
- cam.up.set(Math.sin(roll),Math.cos(roll),0);cam.lookAt(Lx,0,Lz);
- s.mat.uniforms.T.value=T;
- tmp.set((k.fx-.5)*PW,.5-k.fy,s.fz).project(cam);return[tmp.x*.5+.5,tmp.y*.5+.5]}
-let run=true,started=false,frames=0,slow=0,tLast=0;
-document.addEventListener('visibilitychange',()=>{run=!document.hidden;if(run&&started)requestAnimationFrame(draw)});
-function draw(now){if(!run)return;const T=now/1000;
- if(stage.classList.contains('filming')){requestAnimationFrame(draw);return}
- const S=window.__scn||{cur:0,nxt:0,rev:0,lpA:0,lpB:0};
- const a=ready[S.cur]?S.cur:(ready[0]?0:-1);if(a<0){requestAnimationFrame(draw);return}
- const b=ready[S.nxt]?S.nxt:a,r=b!==a?S.rev:0;
- /* during a transition the outgoing camera flies in and the incoming one swings around into place */
- const fa=place(a,S.lpA,T,1-.45*Math.pow(r,1.5),r*.35);R.setRenderTarget(rtA);R.render(scenes[a].sc,cam);
- let fb=fa;if(r>0){fb=place(b,S.lpB,T,1+.55*(1-r),(1-r)*.7*(a%2?-1:1));R.setRenderTarget(rtB);R.render(scenes[b].sc,cam)}
- R.setRenderTarget(null);const u=comp.uniforms;u.fa.value.set(...fa);u.fb.value.set(...fb);u.T.value=T;u.rev.value=r;u.TR.value=a;R.render(cScene,cCam);
- const dt=now-tLast;tLast=now;if(++frames>30&&frames<500){if(dt>28)slow++;else slow=Math.max(0,slow-1);if(slow>20&&scale>.6){scale*=.8;size();slow=0}}
- requestAnimationFrame(draw)}
-loadScene(0).then(()=>{if(ready[0]){size();stage.classList.add('gl');started=true;requestAnimationFrame(draw)}for(let i=1;i<7;i++)loadScene(i)});
-cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('gl');run=false});
-}}
+const reduceS=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* inertial scrolling: the page glides to where you scroll instead of jumping */
+let lenis=null;
+if(window.Lenis&&!reduceS){
+ try{lenis=new Lenis({lerp:.075,wheelMultiplier:.9,touchMultiplier:1.4,anchors:true,autoRaf:false})}catch(e){lenis=null}
+ if(lenis){document.documentElement.classList.add('lenis','lenis-smooth');const loop=t=>{lenis.raf(t);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+}
+window.__lenis=lenis;
+/* the film is drawn into a WebGL canvas: as you scroll faster the picture stretches slightly and its colours split at the edges, then settles */
+const stage=document.getElementById('stage'),vid=document.getElementById('film');
+if(vid&&!reduceS){
+ const cv=document.createElement('canvas');cv.id='filmgl';stage.insertBefore(cv,vid.nextSibling);
+ const gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+ if(gl){
+  const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+  const FS=`precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec2 res,vr;uniform float k,ox;
+  void main(){float sa=res.x/res.y,ia=vr.x/vr.y;vec2 s=sa>ia?vec2(1.,ia/sa):vec2(sa/ia,1.);
+   vec2 c=vec2(.5);vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;
+   vec2 d=u-c;float z=1.+.035*k;u=c+d/z;
+   vec2 o=d*(.012*k)+vec2(0.,.004*k);
+   float r=texture2D(t,vec2(u.x,1.-u.y)+o).r,g=texture2D(t,vec2(u.x,1.-u.y)).g,b=texture2D(t,vec2(u.x,1.-u.y)-o).b;
+   vec3 col=vec3(r,g,b);vec2 q=v-.5;col*=1.-dot(q,q)*(.5+.25*k);gl_FragColor=vec4(col,1.);}`;
+  const sh=(ty,src)=>{const o=gl.createShader(ty);gl.shaderSource(o,src);gl.compileShader(o);return o};
+  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+  if(gl.getProgramParameter(pr,gl.LINK_STATUS)){
+   gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+   const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
+   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   const U={res:gl.getUniformLocation(pr,'res'),vr:gl.getUniformLocation(pr,'vr'),k:gl.getUniformLocation(pr,'k'),ox:gl.getUniformLocation(pr,'ox')};
+   const ox=innerWidth<innerHeight?.62:.5;
+   let W=0,H=0;const size=()=>{const sc=Math.min(1.25,devicePixelRatio||1);W=Math.round(innerWidth*sc);H=Math.round(innerHeight*sc);cv.width=W;cv.height=H;gl.viewport(0,0,W,H)};size();addEventListener('resize',size);
+   let k=0,lastT=-1,lastK=-1,ready=false,lastY=scrollY;
+   const draw=()=>{
+    const vel=lenis?lenis.velocity:(scrollY-lastY);lastY=scrollY;
+    k+=(Math.min(1,Math.abs(vel)/40)-k)*.12;
+    if(vid.readyState>=2){
+     const t=vid.currentTime;
+     if(t!==lastT||Math.abs(k-lastK)>.002){
+      try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){}
+      gl.uniform2f(U.res,W,H);gl.uniform2f(U.vr,vid.videoWidth||1280,vid.videoHeight||720);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lastT=t;lastK=k;
+      if(!ready){ready=true;stage.classList.add('glfilm')}}}
+    requestAnimationFrame(draw)};
+   requestAnimationFrame(draw);
+   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('glfilm')});
+  }
+ }
+}
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>

@@ -2,8 +2,8 @@
 """Build the site's scroll film from the clips listed in scripts/clips.json.
 
 Downloads each clip in order, joins them into one continuous film, and writes
-video/film-720.mp4 and video/film-480.mp4. The film is encoded with a keyframe
-every few frames so that scrolling can scrub it smoothly in both directions.
+video/film-720.mp4 and video/film-480.mp4. Every frame of the film is a keyframe, so scrolling can jump to any frame
+without decoding the ones before it, which keeps scrubbing smooth.
 Run by .github/workflows/build-film.yml.
 """
 import json
@@ -43,10 +43,10 @@ with tempfile.TemporaryDirectory() as tmp:
     joined = tmp / "joined.mp4"
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined))
     OUT.mkdir(exist_ok=True)
-    for name, h, crf in (("film-720.mp4", 720, "27"), ("film-480.mp4", 480, "28")):
+    for name, h, crf in (("film-720.mp4", 720, "29"), ("film-480.mp4", 480, "30")):
         run("ffmpeg", "-v", "error", "-y", "-i", str(joined), "-an",
             "-vf", f"scale=-2:{h}", "-c:v", "libx264", "-preset", "veryfast", "-crf", crf,
-            "-g", "6", "-keyint_min", "6", "-sc_threshold", "0", "-bf", "0",
+            "-g", "1", "-bf", "0",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(OUT / name))
 print("film built:", ", ".join(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.glob("*.mp4"))))
 sys.exit(0)

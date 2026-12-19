@@ -6,6 +6,7 @@ on:
     paths:
       - scripts/clips.json
       - .github/workflows/build-film.yml
+      - scripts/build_film.py
 
 permissions:
   contents: write
