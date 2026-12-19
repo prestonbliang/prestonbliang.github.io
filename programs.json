@@ -1,0 +1,38 @@
+{
+  "updated": "2026-12-18",
+  "source": "Hack Club events feed (hackclub.com/api/v1/events/rss) and hackathons.hackclub.com",
+  "programs": [
+    {"name": "Haggle", "status": "ongoing", "when": "until Jan 15, 2027", "desc": "Build machine-learning models that catch fraud in a new challenge each week. Stickers at 5 hours, prizes for the top 3 each week.", "url": "https://haggle.hackclub.com"},
+    {"name": "Modrinth jam", "status": "ongoing", "when": "until Jan 7, 2027", "desc": "A jam run with Modrinth, the home of Minecraft mods.", "url": "https://jam.modrinth.com"},
+    {"name": "Make it count", "status": "ongoing", "when": "until Jan 1, 2027", "desc": "Hack Club's end-of-year program. Details are on the programs page.", "url": "https://hackclub.com/programs"},
+    {"name": "advent", "status": "ongoing", "when": "", "desc": "Daily missions, each released with a guide by a different Hack Clubber.", "url": "https://advent.hackclub.com"},
+    {"name": "TTY", "status": "ongoing", "when": "", "desc": "Ship terminal apps to win prizes, at the best rates in Hack Club.", "url": "https://tty.hackclub.com"},
+    {"name": "Cupid", "status": "ongoing", "when": "", "desc": "Build LÖVE games in a web editor to win prizes.", "url": "https://cupid.hackclub.com"},
+    {"name": "Explorables Challenge", "status": "ongoing", "when": "", "desc": "Make an explorable to win prizes. The top 50 get an all-expenses-paid hackathon in San Francisco.", "url": "https://explorables.hackclub.com"},
+    {"name": "Battletown", "status": "ongoing", "when": "", "desc": "Make projects, fight bosses, get loot.", "url": "https://battletown.hackclub.com"},
+    {"name": "disposition", "status": "ongoing", "when": "", "desc": "A You Ship, We Ship built around physical media.", "url": "https://disposition.hackclub.com"},
+    {"name": "Fjording it", "status": "ongoing", "when": "", "desc": "Code 100 hours, then spend a week on a Norwegian fjord in April.", "url": "https://fjording.hackclub.com"},
+    {"name": "Uplink", "status": "ongoing", "when": "", "desc": "Learn to build hardware, then go to one of six hardware hackathons across the US.", "url": "https://uplink.hackclub.com"},
+    {"name": "CQ", "status": "ongoing", "when": "", "desc": "Build an amateur-radio project and earn radio prizes.", "url": "https://cq.hackclub.com"},
+    {"name": "Molten", "status": "ongoing", "when": "Feb 2027", "desc": "A Hack Club hackathon in Reykjavík, Iceland.", "url": "https://molten.hackclub.com"},
+    {"name": "Relive", "status": "ongoing", "when": "", "desc": "Ship one hour and keep the stream going.", "url": "https://relive.hackclub.com"},
+    {"name": "Fellows", "status": "ongoing", "when": "", "desc": "Spend nine weeks building and getting users, then pitch to VCs in San Francisco.", "url": "https://fellows.hackclub.com"},
+    {"name": "Crossroads", "status": "ongoing", "when": "", "desc": "A five-day train journey across six European cities for 30 teens, collecting stamps for prizes.", "url": "https://crossroads.hackclub.com"},
+    {"name": "Waypoint", "status": "upcoming", "when": "Jan 1 – Apr 1, 2027", "desc": "Design a robot's control board, chassis and starter ROS2 package, and Hack Club ships you a real robot.", "url": "https://waypoint.hackclub.com"},
+    {"name": "Cocoa", "status": "upcoming", "when": "", "desc": "Website jams across North America.", "url": "https://cocoa.hackclub.com"}
+  ],
+  "hackathons": [
+    {"name": "Godawari Hacks 2.0", "date": "Dec 26–27, 2026", "where": "Itahari, Nepal", "url": "https://hack.godawari.edu.np"},
+    {"name": "NextGen STEM Hackathon", "date": "Dec 26, 2026 – Jan 2, 2027", "where": "Online", "url": "https://www.nextgenstem.xyz/"},
+    {"name": "checkpoint 1 — games for good", "date": "Jan 8–10, 2027", "where": "Online", "url": "https://checkpointhacks.org/"},
+    {"name": "Sentinel Hacks", "date": "Jan 23, 2027", "where": "Sunnyvale, CA", "url": "https://www.sentinelhacks.tech/"},
+    {"name": "Mango Hacks", "date": "Jan 23, 2027", "where": "Pleasanton, CA", "url": "https://mangohacks.ecily.org"},
+    {"name": "Earth Hacks 2027", "date": "Jan 23–24, 2027", "where": "San Francisco, CA", "url": "https://earthhacks.dev"},
+    {"name": "Beacon Hacks", "date": "Jan 30–31, 2027", "where": "Belmont, CA", "url": "https://beaconhacks.com"},
+    {"name": "PHANTOM", "date": "Feb 12–14, 2027", "where": "Philadelphia, PA", "url": "https://phantom.hackclub.com"},
+    {"name": "Pakistan Hardware Hack 27", "date": "Feb 27–28, 2027", "where": "Lahore, Pakistan", "url": "https://teenhacks.org/"},
+    {"name": "checkpoint journeys — hanoi", "date": "Mar 20, 2027", "where": "Hà Đông, Vietnam", "url": "https://hanoi.checkpointhacks.org/"},
+    {"name": "Telos Hacks", "date": "Apr 17–18, 2027", "where": "San Francisco, CA", "url": "https://hack.telost.org"},
+    {"name": "Almaden Hacks", "date": "Jun 5, 2027", "where": "San Jose, CA", "url": "https://almadenhacks.com"}
+  ]
+}
