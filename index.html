@@ -76,7 +76,6 @@ p{margin:0}a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
   <div class="sc" style="--ox:60%;--mx:58%;--my:45%"><img src="img/scenes/forest.webp" alt="" loading="eager" decoding="async"></div>
   <canvas id="motes"></canvas>
   <div class="scrim"></div>
-  <div class="grain"></div>
 </div>
 <header class="top">
   <a class="brand" href="#seed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9" stroke="#2f6b33" stroke-width="2.4" stroke-linecap="round"/><path d="M12 13c0-4 3-6 7-6 0 4-3 6-7 6Z" fill="#3f8f4a"/><path d="M12 15c0-3-2.6-5-6-5 0 3.2 2.6 5 6 5Z" fill="#ec3750"/></svg>Westview Hack Club</a>
@@ -937,7 +936,7 @@ const size=()=>{DPR=1;W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;
 size();addEventListener('resize',size);
 const sprite=(rgb,soft)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,`rgba(${rgb},1)`);gr.addColorStop(soft,`rgba(${rgb},.35)`);gr.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=gr;g.fillRect(0,0,64,64);return c};
 const SP={mist:sprite('235,250,246',.2),dew:sprite('255,255,255',.25),dust:sprite('255,214,150',.3),ember:sprite('255,110,80',.3),fly:sprite('214,255,120',.22)};
-const KIND=['mist','dew','dust','leaf','petal','ember','fly'],COUNT=[30,40,80,26,54,70,60];
+const KIND=['mist','dew','dust','leaf','petal','ember','fly'],COUNT=[18,24,46,16,34,40,36];
 const area=Math.min(1,(innerWidth*innerHeight)/(1440*900))*.85+.15;
 const R=Math.random;
 const make=k=>{const kind=KIND[k],z=.35+R()*.65;return{kind,z,x:R()*W,y:R()*H,
@@ -1031,45 +1030,52 @@ const reduceS=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* inertial scrolling: the page glides to where you scroll instead of jumping */
 let lenis=null;
 if(window.Lenis&&!reduceS){
- try{lenis=new Lenis({lerp:.075,wheelMultiplier:.9,touchMultiplier:1.4,anchors:true,autoRaf:false})}catch(e){lenis=null}
+ try{lenis=new Lenis({lerp:.09,wheelMultiplier:.9,touchMultiplier:1.4,anchors:true,autoRaf:false})}catch(e){lenis=null}
  if(lenis){document.documentElement.classList.add('lenis','lenis-smooth');const loop=t=>{lenis.raf(t);requestAnimationFrame(loop)};requestAnimationFrame(loop)}
 }
 window.__lenis=lenis;
-/* the film is drawn into a WebGL canvas: as you scroll faster the picture stretches slightly and its colours split at the edges, then settles */
+/* the film is drawn into a WebGL canvas. Each new video frame fades in over the last one, so even slow scrolling looks continuous;
+   as you scroll faster the picture stretches slightly and its colours split at the edges, then settles */
 const stage=document.getElementById('stage'),vid=document.getElementById('film');
 if(vid&&!reduceS){
  const cv=document.createElement('canvas');cv.id='filmgl';stage.insertBefore(cv,vid.nextSibling);
- const gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+ const gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'});
  if(gl){
   const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
-  const FS=`precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec2 res,vr;uniform float k,ox;
+  const FS=`precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 res,vr;uniform float k,ox,m;
+  vec3 smp(vec2 u,vec2 o){return mix(vec3(texture2D(a,u+o).r,texture2D(a,u).g,texture2D(a,u-o).b),vec3(texture2D(b,u+o).r,texture2D(b,u).g,texture2D(b,u-o).b),m);}
   void main(){float sa=res.x/res.y,ia=vr.x/vr.y;vec2 s=sa>ia?vec2(1.,ia/sa):vec2(sa/ia,1.);
-   vec2 c=vec2(.5);vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;
-   vec2 d=u-c;float z=1.+.035*k;u=c+d/z;
-   vec2 o=d*(.012*k)+vec2(0.,.004*k);
-   float r=texture2D(t,vec2(u.x,1.-u.y)+o).r,g=texture2D(t,vec2(u.x,1.-u.y)).g,b=texture2D(t,vec2(u.x,1.-u.y)-o).b;
-   vec3 col=vec3(r,g,b);vec2 q=v-.5;col*=1.-dot(q,q)*(.5+.25*k);gl_FragColor=vec4(col,1.);}`;
+   vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;vec2 d=u-.5;u=.5+d/(1.+.03*k);
+   vec2 o=d*(.01*k);u.y=1.-u.y;o.y=-o.y;
+   vec3 col=smp(u,o);vec2 q=v-.5;col*=1.-dot(q,q)*(.45+.2*k);gl_FragColor=vec4(col,1.);}`;
   const sh=(ty,src)=>{const o=gl.createShader(ty);gl.shaderSource(o,src);gl.compileShader(o);return o};
   const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
   if(gl.getProgramParameter(pr,gl.LINK_STATUS)){
-   gl.useProgram(pr);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+   gl.useProgram(pr);const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
    const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
-   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   const U={res:gl.getUniformLocation(pr,'res'),vr:gl.getUniformLocation(pr,'vr'),k:gl.getUniformLocation(pr,'k'),ox:gl.getUniformLocation(pr,'ox')};
+   const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(3));return t};
+   let prev=mk(),cur=mk();
+   const U={};['a','b','res','vr','k','ox','m'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));gl.uniform1i(U.a,0);gl.uniform1i(U.b,1);
    const ox=innerWidth<innerHeight?.62:.5;
-   let W=0,H=0;const size=()=>{const sc=Math.min(1.25,devicePixelRatio||1);W=Math.round(innerWidth*sc);H=Math.round(innerHeight*sc);cv.width=W;cv.height=H;gl.viewport(0,0,W,H)};size();addEventListener('resize',size);
-   let k=0,lastT=-1,lastK=-1,ready=false,lastY=scrollY;
-   const draw=()=>{
+   let W=0,H=0;const size=()=>{const sc=Math.min(2,devicePixelRatio||1);W=Math.round(innerWidth*sc);H=Math.round(innerHeight*sc);cv.width=W;cv.height=H;gl.viewport(0,0,W,H)};size();addEventListener('resize',size);
+   let k=0,fresh=false,lastT=-1,blendAt=0,ready=false,lastY=scrollY,still=0;
+   /* know exactly when the browser has a new frame of the film to show */
+   const hasRVFC='requestVideoFrameCallback' in HTMLVideoElement.prototype;
+   if(hasRVFC){const onF=()=>{fresh=true;vid.requestVideoFrameCallback(onF)};vid.requestVideoFrameCallback(onF)}
+   const draw=now=>{
     const vel=lenis?lenis.velocity:(scrollY-lastY);lastY=scrollY;
-    k+=(Math.min(1,Math.abs(vel)/40)-k)*.12;
+    k+=(Math.min(1,Math.abs(vel)/45)-k)*.1;
     if(vid.readyState>=2){
      const t=vid.currentTime;
-     if(t!==lastT||Math.abs(k-lastK)>.002){
-      try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){}
-      gl.uniform2f(U.res,W,H);gl.uniform2f(U.vr,vid.videoWidth||1280,vid.videoHeight||720);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);
-      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lastT=t;lastK=k;
-      if(!ready){ready=true;stage.classList.add('glfilm')}}}
+     if((hasRVFC?fresh:t!==lastT)&&!vid.seeking){fresh=false;lastT=t;const sw=prev;prev=cur;cur=sw;
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,cur);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,vid)}catch(e){}
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,prev);blendAt=now;still=0}
+     const m=Math.min(1,(now-blendAt)/110),ease=m*m*(3-2*m);
+     if(still<3){gl.uniform2f(U.res,W,H);gl.uniform2f(U.vr,vid.videoWidth||1280,vid.videoHeight||720);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);gl.uniform1f(U.m,ease);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);if(!ready){ready=true;stage.classList.add('glfilm')}}
+     /* stop redrawing once the picture has settled */
+     if(m>=1&&k<.003)still++;else still=0}
     requestAnimationFrame(draw)};
    requestAnimationFrame(draw);
    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('glfilm')});
