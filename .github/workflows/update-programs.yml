@@ -16,16 +16,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Refresh programs.json
+      - name: Install Pillow (for resizing pictures)
+        run: pip install pillow
+      - name: Refresh programs.json and pictures
         run: python scripts/update_programs.py
       - name: Commit if anything changed
         run: |
-          if git diff --quiet -- programs.json; then
+          if [ -z "$(git status --porcelain -- programs.json img)" ]; then
             echo "No changes."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add programs.json
+          git add -A programs.json img
           git commit -m "Update Hack Club programs and hackathons"
           git push

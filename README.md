@@ -1,6 +1,6 @@
 # Westview Hack Club website
 
-The club site at **[westviewhackclub.me](https://westviewhackclub.me)**: a 3D tree that grows as you scroll, with the club's workshops, current Hack Club programs and hackathons, perks, and how to join.
+The club site at **[westviewhackclub.me](https://westviewhackclub.me)**: a story of a seed growing into a forest, told in full-screen scenes that move as you scroll, with the club's workshops, current Hack Club programs and hackathons, perks, and how to join.
 
 It's a plain static site (HTML, one JavaScript library, two data files), hosted free on GitHub Pages.
 
@@ -54,3 +54,33 @@ Meeting time, room and the contact email are written in `index.html`. Search for
    | CNAME Record | `www` | `YOUR-GITHUB-USERNAME.github.io.` |
 
 DNS changes usually take effect within an hour.
+
+## Program pictures
+
+Each program and hackathon card shows its official picture behind it. The weekly
+GitHub Action saves them in `img/programs/` and `img/hackathons/`:
+
+- programs: the card art from Hack Club's events API, or else the program site's share
+  image, or else its logo;
+- hackathons: the banner or logo from hackathons.hackclub.com.
+
+To fetch them right away instead of waiting for Monday, open the repository's
+**Actions** tab, pick **Update Hack Club programs**, and press **Run workflow**.
+If a picture can't be fetched, the card simply shows without one.
+
+## Scene pictures
+
+The full-screen scenes (seed, sprout, roots, branches, bloom, the lone tree, the forest)
+were made for the site with Higgsfield and live in `img/scenes/`. The repo starts with
+smaller copies. To swap in the full-size originals, open **Actions**, pick
+**Fetch full-size scenes**, and press **Run workflow**. It reads the links in
+`scripts/scenes.json`, so if you ever replace a scene, change its link there and push.
+
+## Scroll film
+
+The background is one continuous camera move made of seven Higgsfield clips, each
+starting on one scene and ending on the next. Scrolling plays it forward and back.
+`scripts/clips.json` lists the clips in order. When it changes, the **Build scroll film**
+Action downloads them, joins them and saves `video/film-720.mp4` and `video/film-480.mp4`
+(for phones). You can also run it from the Actions tab. Until the film exists, the site
+shows the animated 3D scenes instead.
