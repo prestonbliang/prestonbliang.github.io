@@ -78,9 +78,11 @@ smaller copies. To swap in the full-size originals, open **Actions**, pick
 
 ## Scroll film
 
-The background is one continuous camera move made of seven Higgsfield clips, each
+The background is one continuous camera move made of eight Higgsfield clips, each
 starting on one scene and ending on the next. Scrolling plays it forward and back.
 `scripts/clips.json` lists the clips in order. When it changes, the **Build scroll film**
-Action downloads them, joins them and saves `video/film-720.mp4` and `video/film-480.mp4`
-(for phones). You can also run it from the Actions tab. Until the film exists, the site
-shows the animated 3D scenes instead.
+Action downloads them, joins them and saves the film as pictures, 12 per second:
+`frames/d/` (1024x576, computers) and `frames/m/` (640x360, phones). The page draws
+these pictures as you scroll and blends between neighbours, so there is no video seeking.
+You can also run it from the Actions tab. If the film's length changes, set `N` in
+`index.html` to the number of pictures in `frames/d`.

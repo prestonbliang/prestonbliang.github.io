@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the site's scroll film from the clips listed in scripts/clips.json.
 
-Downloads each clip in order, joins them into one continuous film, and writes
-video/film-720.mp4 and video/film-480.mp4. A keyframe every 4 frames keeps scrolling smooth (a jump decodes at most
-3 extra frames) while keeping the picture clean.
+Downloads each clip in order, joins them into one continuous film, and writes it
+as numbered pictures: frames/d/0001.webp... (1024x576, desktop) and frames/m/ (640x360, phones),
+12 per second. The page draws these pictures as you scroll, which is much smoother than seeking a video.
+If the film's length changes, set N in index.html to the number of pictures in frames/d.
 Run by .github/workflows/build-film.yml.
 """
 import json
@@ -15,7 +16,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CLIPS = json.loads((ROOT / "scripts" / "clips.json").read_text())
-OUT = ROOT / "video"
+OUT = ROOT / "frames"
+import shutil
 UA = {"User-Agent": "westview-hack-club-site/1.0 (+https://westviewhackclub.me)"}
 
 
@@ -42,11 +44,14 @@ with tempfile.TemporaryDirectory() as tmp:
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
     joined = tmp / "joined.mp4"
     run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined))
-    OUT.mkdir(exist_ok=True)
-    for name, h, crf in (("film-720.mp4", 720, "22"), ("film-480.mp4", 480, "24")):
+    for sub, w, h, q in (("d", 1024, 576, "62"), ("m", 640, 360, "58")):
+        d = OUT / sub
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
         run("ffmpeg", "-v", "error", "-y", "-i", str(joined), "-an",
-            "-vf", f"hqdn3d=1.5:1.5:4:4,scale=-2:{h}:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-tune", "film", "-crf", crf,
-            "-g", "4", "-keyint_min", "4", "-sc_threshold", "0", "-bf", "0",
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(OUT / name))
-print("film built:", ", ".join(f"{p.name} {p.stat().st_size // 1024} KB" for p in sorted(OUT.glob("*.mp4"))))
+            "-vf", f"hqdn3d=1.5:1.5:4:4,fps=12,scale={w}:{h}:flags=lanczos",
+            "-c:v", "libwebp", "-quality", q, "-compression_level", "6", str(d / "%04d.webp"))
+for sub in ("d", "m"):
+    files = list((OUT / sub).glob("*.webp"))
+    print(f"frames/{sub}: {len(files)} pictures, {sum(f.stat().st_size for f in files) // 1024} KB")
 sys.exit(0)
