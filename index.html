@@ -994,83 +994,116 @@ if(!reduceM)requestAnimationFrame(tick);
 </script>
 <script>
 /* ---------- the film, as a sequence of pictures drawn on the GPU and scrubbed by the scroll ----------
-   Each moment shows a blend of the two nearest pictures, so the motion is continuous at any scroll speed.
-   Pictures load coarse-to-fine: a rough pass of the whole film first, then the frames in between. */
+   24 pictures per second of film, packed four to a file. Each moment shows a straight blend of the two nearest
+   pictures, so slow scrolling glides instead of stepping. Pictures are decoded off the main thread, only
+   around where you are, and files load coarse-to-fine: a rough pass of the whole film first. */
 {
 const stage=document.getElementById('stage'),reduceF=matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* phones get a lighter set of pictures on the main site */
-const small=Math.min(innerWidth,innerHeight)<700&&/westviewhackclub\.me$|github\.io$/.test(location.hostname),DIR=small?'frames/m/':'frames/d/',N=484,FPS=12,DUR=N/FPS;
-const SEG=DUR/Math.max(1,Math.round(DUR/5));
+const small=Math.min(innerWidth,innerHeight)<700&&/westviewhackclub\.me$|github\.io$/.test(location.hostname);
+const DIR=small?'frames/m/':'frames/d/',N=968,FPS=24,PER=4,S=Math.ceil(N/PER),DUR=N/FPS;
+const SEG=DUR/Math.max(1,Math.round(DUR/5)),clips=Math.round(DUR/SEG);
 const chs=[...document.querySelectorAll('main > .ch')];
-const imgs=new Array(N),ok=new Uint8Array(N);
-/* load coarse-to-fine: every 32nd picture first (the whole film, roughly), then every 16th, 8th, 4th, 2nd, then the rest */
-const order=[];{const seen=new Uint8Array(N);for(const st of [32,16,8,4,2,1])for(let i=0;i<N;i+=st)if(!seen[i]){seen[i]=1;order.push(i)}}
-let next=0,live=0,first=false;
-const pump=()=>{while(live<8&&next<order.length){const i=order[next++];live++;const im=new Image();im.decoding='async';
- im.onload=()=>{imgs[i]=im;ok[i]=1;live--;if(!first){first=true;start()}pump()};im.onerror=()=>{live--;pump()};
- im.src=DIR+String(i+1).padStart(4,'0')+'.webp'}};
+/* ---- loading: compressed files kept in memory, decoded pictures only near the current spot ---- */
+const blob=new Array(S),asked=new Uint8Array(S),bm=new Map(),decoding=new Set();
+const order=[];{const seen=new Uint8Array(S);for(const st of [16,8,4,2,1])for(let i=0;i<S;i+=st)if(!seen[i]){seen[i]=1;order.push(i)}}
+let next=0,live=0,onNew=()=>{};
+const get=s=>{if(asked[s])return;asked[s]=1;live++;
+ fetch(DIR+String(s+1).padStart(4,'0')+'.webp').then(r=>r.ok?r.blob():null).then(b=>{if(b){blob[s]=b;onNew(s)}})
+ .catch(()=>{}).finally(()=>{live--;pump()})};
+const pump=()=>{while(live<6&&next<order.length){const s=order[next++];if(!asked[s])get(s)}};
 pump();
-const near=i=>{i=Math.max(0,Math.min(N-1,i));if(ok[i])return i;for(let d=1;d<N;d++){if(i-d>=0&&ok[i-d])return i-d;if(i+d<N&&ok[i+d])return i+d}return -1};
-/* where in the film the scroll is: each chapter owns one clip; the camera drifts while the words and panels are on screen, then makes its big move */
-let G=[];const geo=()=>{G=chs.map(ch=>{const pk=ch.querySelector('.pk');return{top:ch.offsetTop,h:ch.offsetHeight,pe:pk?pk.offsetTop+pk.offsetHeight:0,pk:!!pk}})};
+/* decode the strips around strip c (more of them ahead, in the direction you are scrolling); free the far ones */
+let wantC=0,wantD=1;
+const want=(c,d)=>{wantC=c;wantD=d;
+ const lo=Math.max(0,c-(d<0?5:2)),hi=Math.min(S-1,c+(d>0?5:2));
+ for(const[s,b]of bm)if(s<c-7||s>c+7){b.close&&b.close();bm.delete(s)}
+ const list=[];for(let s=lo;s<=hi;s++)if(!bm.has(s)&&!decoding.has(s))list.push(s);
+ list.sort((a,b)=>Math.abs(a-c)-Math.abs(b-c));
+ for(const s of list){if(!blob[s]){if(live<10)get(s);continue}
+  if(decoding.size>=2)break;decoding.add(s);
+  createImageBitmap(blob[s]).then(b=>{decoding.delete(s);if(Math.abs(s-wantC)>7){b.close&&b.close();return}bm.set(s,b);onNew(s);want(wantC,wantD)})
+  .catch(()=>{decoding.delete(s)})}};
+onNew=s=>{if(Math.abs(s-wantC)<=7){want(wantC,wantD);dirty=true}};
+/* the nearest strip that is ready to draw */
+const ready=c=>{if(bm.has(c))return c;for(let d=1;d<S;d++){if(bm.has(c-d))return c-d;if(bm.has(c+d))return c+d}return -1};
+/* ---- where in the film the scroll is ----
+   Each chapter owns one clip: the camera drifts while its words are on screen, then makes its big move.
+   A smooth curve passes through those points, so the film never jolts from slow to fast. */
+let X=[],Y=[],M=[];
+const geo=()=>{const vh=innerHeight;const xs=[],ys=[];
+ chs.slice(0,clips).forEach((ch,i)=>{const pk=ch.querySelector('.pk'),top=ch.offsetTop,h=ch.offsetHeight;
+  const pe=pk?pk.offsetTop+pk.offsetHeight:0;
+  let hold=Math.min(pk?pe+vh*.25:top+h*.55,top+h-vh*.6);hold=Math.max(top+h*.08,Math.min(top+h*.9,hold));
+  for(const[x,y]of [[top,i*SEG],[hold,(i+.3)*SEG],[top+h,(i+1)*SEG]]){
+   if(xs.length&&x<=xs[xs.length-1]+.5)continue;xs.push(x);ys.push(y)}});
+ const n=xs.length,d=[];for(let k=0;k<n-1;k++)d.push((ys[k+1]-ys[k])/(xs[k+1]-xs[k]));
+ const m=new Array(n).fill(0);if(n>1){m[0]=d[0];m[n-1]=d[n-2];for(let k=1;k<n-1;k++)m[k]=d[k-1]>0&&d[k]>0?2/(1/d[k-1]+1/d[k]):0}
+ X=xs;Y=ys;M=m;dirty=true};
+const film=()=>{const c=scrollY+innerHeight*.5,n=X.length;if(!n)return 0;
+ if(c<=X[0])return Y[0];if(c>=X[n-1])return Math.min(DUR,Y[n-1]);
+ let k=0;while(k<n-2&&c>X[k+1])k++;
+ const h=X[k+1]-X[k],t=(c-X[k])/h,t2=t*t,t3=t2*t;
+ return Math.min(DUR,(2*t3-3*t2+1)*Y[k]+(t3-2*t2+t)*h*M[k]+(-2*t3+3*t2)*Y[k+1]+(t3-t2)*h*M[k+1])};
+let dirty=true;
 geo();addEventListener('resize',geo);new ResizeObserver(geo).observe(document.querySelector('main'));
-const clips=Math.round(DUR/SEG);
-const film=()=>{const vh=innerHeight,c=scrollY+vh*.5;
- for(let i=0;i<G.length;i++){const g=G[i],top=g.top,h=g.h;
-  if(c<top+h||i===G.length-1){const k=Math.min(i,clips-1);
-   const hold=Math.min(g.pk?g.pe+vh*.25:top+h*.55,top+h-vh*.6);
-   const e=c<hold?Math.max(0,(c-top)/(hold-top))*.3:.3+Math.min(1,(c-hold)/(top+h-hold))*.7;
-   return Math.min(DUR,(k+(i>k?1:Math.min(1,e)))*SEG)}}
- return 0};
-/* drawing */
+/* ---- drawing ---- */
 const cv=document.createElement('canvas');cv.id='filmgl';stage.insertBefore(cv,stage.querySelector('#motes'));
-const gl=cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'});
-let draw2d=null;
-function start(){
- if(gl&&!reduceF){
-  const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
-  const FS=`precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 res,ir;uniform float k,ox,m;
-  vec3 smp(sampler2D t,vec2 u,vec2 o){return vec3(texture2D(t,u+o).r,texture2D(t,u).g,texture2D(t,u-o).b);}
-  void main(){float sa=res.x/res.y,ia=ir.x/ir.y;vec2 s=sa>ia?vec2(1.,ia/sa):vec2(sa/ia,1.);
-   vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;vec2 d=u-.5;u=.5+d/(1.+.03*k);vec2 o=d*(.01*k);u.y=1.-u.y;o.y=-o.y;
-   vec3 c=mix(smp(a,u,o),smp(b,u,o),m);vec2 q=v-.5;c*=1.-dot(q,q)*(.45+.2*k);gl_FragColor=vec4(c,1.);}`;
-  const sh=(ty,src)=>{const o=gl.createShader(ty);gl.shaderSource(o,src);gl.compileShader(o);return o};
-  const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){fallback();return}
-  gl.useProgram(pr);const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-  const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
-  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return{t,i:-1}};
-  const T=[mk(),mk()];
-  const U={};['a','b','res','ir','k','ox','m'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));gl.uniform1i(U.a,0);gl.uniform1i(U.b,1);
-  const ox=innerWidth<innerHeight?.62:.5;let W=0,H=0;
-  const size=()=>{const sc=Math.min(2,devicePixelRatio||1);W=Math.round(innerWidth*sc);H=Math.round(innerHeight*sc);cv.width=W;cv.height=H;gl.viewport(0,0,W,H);dirty=true};
-  /* put picture i in one of the two texture slots, reusing a slot that already holds it */
-  const hold=(i,keep)=>{if(T[0].i===i)return T[0];if(T[1].i===i)return T[1];const s=T[0]===keep?T[1]:T[0];
-   gl.bindTexture(gl.TEXTURE_2D,s.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,imgs[i]);s.i=i;return s};
-  let f=film()*FPS,k=0,lastY=scrollY,dirty=true,lf=-1,lk=-1;size();addEventListener('resize',size);
-  const loop=()=>{const tf=film()*FPS;f+=(tf-f)*.2;if(Math.abs(tf-f)<.01)f=tf;
-   const lenis=window.__lenis,vel=lenis?lenis.velocity:(scrollY-lastY);lastY=scrollY;k+=(Math.min(1,Math.abs(vel)/45)-k)*.1;
-   const i0=near(Math.floor(f)),i1=near(Math.min(N-1,Math.floor(f)+1));
-   if(i0>=0&&(dirty||Math.abs(f-lf)>.002||Math.abs(k-lk)>.002)){
-    const s0=hold(i0,null),s1=hold(i1<0?i0:i1,s0);
-    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,s0.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,s1.t);
-    const m=i1>i0?Math.min(1,Math.max(0,(f-i0)/(i1-i0))):0;
-    gl.uniform2f(U.res,W,H);gl.uniform2f(U.ir,imgs[i0].naturalWidth,imgs[i0].naturalHeight);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);gl.uniform1f(U.m,m*m*(3-2*m));
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lf=f;lk=k;dirty=false;
-    if(!stage.classList.contains('glfilm'))stage.classList.add('glfilm','filming')}
-   requestAnimationFrame(loop)};
-  /* a newly loaded picture near the current spot should show at once */
-  setInterval(()=>{dirty=true},250);
-  requestAnimationFrame(loop);
-  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('glfilm','filming')});
- }else fallback();
+const gl=reduceF?null:cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'});
+const show=()=>{if(!stage.classList.contains('glfilm'))stage.classList.add('glfilm','filming')};
+if(gl&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=(small?2560:4096))startGL();else start2D();
+function startGL(){
+ const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+ const FS=`precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 res,ir;uniform float k,ox,m,ca,cb,per,ex;
+ vec2 at(vec2 u,float col){return vec2((col+clamp(u.x,ex,1.-ex))/per,clamp(u.y,0.,1.));}
+ vec3 smp(sampler2D t,vec2 u,vec2 o,float col){return vec3(texture2D(t,at(u+o,col)).r,texture2D(t,at(u,col)).g,texture2D(t,at(u-o,col)).b);}
+ void main(){float sa=res.x/res.y,ia=ir.x/ir.y;vec2 s=sa>ia?vec2(1.,ia/sa):vec2(sa/ia,1.);
+  vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;vec2 d=u-.5;u=.5+d/(1.+.03*k);vec2 o=d*(.01*k);u.y=1.-u.y;o.y=-o.y;
+  vec3 c=mix(smp(a,u,o,ca),smp(b,u,o,cb),m);vec2 q=v-.5;c*=1.-dot(q,q)*(.45+.2*k);gl_FragColor=vec4(c,1.);}`;
+ const sh=(ty,src)=>{const o=gl.createShader(ty);gl.shaderSource(o,src);gl.compileShader(o);return o};
+ const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);
+ if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){start2D();return}
+ gl.useProgram(pr);const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
+ const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return{t,s:-1}};
+ const T=[mk(),mk()];
+ const U={};['a','b','res','ir','k','ox','m','ca','cb','per','ex'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ gl.uniform1i(U.a,0);gl.uniform1i(U.b,1);gl.uniform1f(U.per,PER);
+ /* put strip s in one of the two texture slots, reusing the one that already holds it */
+ const slot=(s,keep)=>{if(T[0].s===s)return T[0];if(T[1].s===s)return T[1];const o=T[0]===keep?T[1]:T[0];
+  gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bm.get(s));o.s=s;return o};
+ const ox=innerWidth<innerHeight?.62:.5;let W=0,H=0;
+ const size=()=>{const sc=Math.min(2,devicePixelRatio||1);W=Math.round(innerWidth*sc);H=Math.round(innerHeight*sc);cv.width=W;cv.height=H;gl.viewport(0,0,W,H);dirty=true};
+ size();addEventListener('resize',size);
+ let k=0,lf=-1,lk=-1,lastF=film()*FPS;
+ const loop=()=>{requestAnimationFrame(loop);
+  const f=Math.min(N-1,Math.max(0,film()*FPS)),dir=f>lastF?1:f<lastF?-1:wantD;lastF=f;
+  const lenis=window.__lenis,vel=lenis?lenis.velocity:0;k+=(Math.min(1,Math.abs(vel)/45)-k)*.1;if(k<.001)k=0;
+  const i0=Math.floor(f),i1=Math.min(N-1,i0+1);let s0=(i0/PER)|0,s1=(i1/PER)|0;
+  if(s0!==wantC||dir!==wantD)want(s0,dir);
+  if(!dirty&&Math.abs(f-lf)<.001&&Math.abs(k-lk)<.002)return;
+  let c0=i0%PER,c1=i1%PER,m=f-i0;
+  if(!bm.has(s0)){const r=ready(s0);if(r<0)return;s0=r;c0=r<(i0/PER|0)?PER-1:0;s1=s0;c1=c0;m=0}
+  else if(!bm.has(s1)){s1=s0;c1=c0;m=0}
+  const t0=slot(s0,null),t1=slot(s1,t0);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t0.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t1.t);
+  const b=bm.get(s0),fw=b.width/PER;
+  gl.uniform2f(U.res,W,H);gl.uniform2f(U.ir,fw,b.height);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);gl.uniform1f(U.m,m);
+  gl.uniform1f(U.ca,c0);gl.uniform1f(U.cb,c1);gl.uniform1f(U.ex,.5/fw);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lf=f;lk=k;dirty=false;show()};
+ requestAnimationFrame(loop);
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('glfilm','filming')});
+ cv.addEventListener('webglcontextrestored',()=>location.reload());
 }
 /* without WebGL (or with reduced motion): draw the nearest picture on a plain canvas */
-function fallback(){const cx=cv.getContext('2d');if(!cx)return;
- const size=()=>{cv.width=innerWidth;cv.height=innerHeight};size();addEventListener('resize',size);
- let last=-2;const loop=()=>{const i=near(Math.round(film()*FPS));if(i>=0&&i!==last){const im=imgs[i],s=Math.max(cv.width/im.naturalWidth,cv.height/im.naturalHeight),w=im.naturalWidth*s,h=im.naturalHeight*s;
-  cx.drawImage(im,(cv.width-w)/2,(cv.height-h)/2,w,h);last=i;stage.classList.add('glfilm','filming')}requestAnimationFrame(loop)};requestAnimationFrame(loop)}
+function start2D(){const cx=cv.getContext('2d');if(!cx)return;
+ const size=()=>{cv.width=innerWidth;cv.height=innerHeight;dirty=true};size();addEventListener('resize',size);
+ let last=-2;const loop=()=>{requestAnimationFrame(loop);const i=Math.min(N-1,Math.round(film()*FPS)),s=(i/PER)|0;
+  if(s!==wantC)want(s,1);if(!bm.has(s)||(i===last&&!dirty))return;
+  const im=bm.get(s),fw=im.width/PER,fh=im.height,sc=Math.max(cv.width/fw,cv.height/fh),w=fw*sc,h=fh*sc;
+  cx.drawImage(im,(i%PER)*fw,0,fw,fh,(cv.width-w)/2,(cv.height-h)/2,w,h);last=i;dirty=false;show()};
+ requestAnimationFrame(loop)}
 }
 </script>
 <script src="lenis.min.js"></script>
