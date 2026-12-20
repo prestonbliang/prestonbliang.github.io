@@ -9,6 +9,7 @@ The number of pictures is written into index.html (N=...), so the page always ma
 Run by .github/workflows/build-film.yml.
 """
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -54,6 +55,8 @@ with tempfile.TemporaryDirectory() as tmp:
                                 "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(joined)],
                                check=True, capture_output=True, text=True).stdout.strip().split(",")[0])
     files = count // PER
+    if os.environ.get("JOINED_OUT"):  # kept for the sharp 1080p pictures, made by build_hd.py
+        shutil.copy(joined, os.environ["JOINED_OUT"])
     for sub, w, h, q in (("d", 1024, 576, "62"), ("m", 640, 360, "58")):
         d = OUT / sub
         shutil.rmtree(d, ignore_errors=True)

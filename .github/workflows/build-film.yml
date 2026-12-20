@@ -3,23 +3,34 @@ name: Build scroll film
 on:
   workflow_dispatch:       # run it from the Actions tab
   push:
+    branches: [main]
     paths:
       - scripts/clips.json
       - .github/workflows/build-film.yml
       - scripts/build_film.py
+      - scripts/build_hd.py
 
 permissions:
   contents: write
 
+concurrency:
+  group: build-film
+  cancel-in-progress: true
+
 jobs:
-  build:
+  film:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg webp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Build the film
-        run: python3 scripts/build_film.py
+        run: JOINED_OUT=joined.mp4 python3 scripts/build_film.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joined
+          path: joined.mp4
+          retention-days: 1
       - name: Commit if anything changed
         run: |
           if [ -z "$(git status --porcelain -- frames index.html)" ]; then
@@ -30,4 +41,53 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A frames index.html
           git commit -m "Build scroll film"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done
+
+  # sharp 1080p pictures: eight machines each upscale an eighth of the film
+  hd:
+    needs: film
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        share: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: joined
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q numpy pillow
+          curl -sSL -o esr.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+          echo "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292  esr.pth" | sha256sum -c
+      - name: Upscale this share
+        run: python3 scripts/build_hd.py joined.mp4 esr.pth ${{ matrix.share }} 8 hd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hd-${{ matrix.share }}
+          path: hd
+          retention-days: 1
+
+  hd-commit:
+    needs: hd
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: hd-*
+          path: hd
+          merge-multiple: true
+      - name: Commit the sharp pictures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase origin main
+          rm -rf frames/h && mkdir -p frames/h && cp hd/*.webp frames/h/
+          echo "frames/h: $(ls frames/h | wc -l) files"
+          git add -A frames/h
+          git commit -m "Sharp 1080p film pictures" || exit 0
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 5; done

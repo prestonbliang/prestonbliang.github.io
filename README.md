@@ -86,3 +86,8 @@ lasts one clip. When the file changes, the **Build scroll film** Action download
 joins them and saves the film as pictures, 24 per second, four side by side in each file:
 `frames/d/` (computers) and `frames/m/` (phones). It also writes the number of pictures into
 `index.html`. You can run it from the Actions tab too.
+
+After that, the same Action makes the sharp 1080p pictures in `frames/h/`: eight machines each
+run an eighth of the film through the Real-ESRGAN upscaler (`scripts/build_hd.py`), which takes
+about half an hour. Big screens load these only around where you are scrolling and show them
+once the scroll settles; until they exist, the site uses `frames/d/`.
