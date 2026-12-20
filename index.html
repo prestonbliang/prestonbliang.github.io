@@ -1030,17 +1030,15 @@ onNew=s=>{if(Math.abs(s-wantC)<=7){want(wantC,wantD);dirty=true}};
 let hdOn=!small&&!reduceF&&innerWidth*Math.min(2,devicePixelRatio||1)>=1400;
 const hdBlob=new Map(),hdAsk=new Set(),hdMiss=new Set(),hdPic=new Map(),hdDec=new Set();let hdLive=0;
 const hdWant=(c,d)=>{if(!hdOn)return;const q=c;
- for(const[i,b]of hdPic)if(Math.abs((i/PER|0)-q)>2){b.close&&b.close();hdPic.delete(i)}
+ for(const[i,b]of hdPic)if(Math.abs(i-q)>2){b.close&&b.close();hdPic.delete(i)}
  for(const k of hdBlob.keys())if(Math.abs(k-q)>12)hdBlob.delete(k);
  const list=[q,q+d,q-d,q+2*d,q+3*d].filter(k=>k>=0&&k<S);
  for(const k of list){
   if(!hdBlob.has(k)){if(!hdAsk.has(k)&&!hdMiss.has(k)&&hdLive<2){hdAsk.add(k);hdLive++;
     fetch('frames/h/'+String(k+1).padStart(4,'0')+'.webp').then(r=>{if(r.status===404&&k===q&&!hdBlob.size)hdOn=false;return r.ok?r.blob():null})
     .then(b=>{if(b)hdBlob.set(k,b);else hdMiss.add(k)}).catch(()=>{}).finally(()=>{hdLive--;hdAsk.delete(k);hdWant(wantC,wantD)})}continue}
-  if(hdPic.has(k*PER)||hdDec.has(k))continue;if(hdDec.size)break;hdDec.add(k);
-  createImageBitmap(hdBlob.get(k)).then(big=>{const w=big.width/2,h=big.height/2;
-   return Promise.all([0,1,2,3].map(j=>createImageBitmap(big,(j%2)*w,(j>>1)*h,w,h))).then(p=>{big.close&&big.close();
-    if(Math.abs(k-wantC)>2){p.forEach(b=>b.close&&b.close());return}p.forEach((b,j)=>hdPic.set(k*PER+j,b));dirty=true})})
+  if(hdPic.has(k)||hdDec.has(k))continue;if(hdDec.size)break;hdDec.add(k);
+  createImageBitmap(hdBlob.get(k)).then(big=>{if(Math.abs(k-wantC)>2){big.close&&big.close();return}hdPic.set(k,big);dirty=true})
   .catch(()=>{}).finally(()=>{hdDec.delete(k);hdWant(wantC,wantD)})}};
 /* the nearest strip that is ready to draw */
 const ready=c=>{if(bm.has(c))return c;for(let d=1;d<S;d++){if(bm.has(c-d))return c-d;if(bm.has(c+d))return c+d}return -1};
@@ -1068,11 +1066,11 @@ geo();addEventListener('resize',geo);new ResizeObserver(geo).observe(document.qu
 const cv=document.createElement('canvas');cv.id='filmgl';stage.insertBefore(cv,stage.querySelector('#motes'));
 const gl=reduceF?null:cv.getContext('webgl',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'high-performance'});
 const show=()=>{if(!stage.classList.contains('glfilm'))stage.classList.add('glfilm','filming')};
-if(gl&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=(small?2560:4096))startGL();else start2D();
+if(gl&&gl.getParameter(gl.MAX_TEXTURE_SIZE)>=(small?2560:4096)){if(gl.getParameter(gl.MAX_TEXTURE_SIZE)<3840)hdOn=false;startGL()}else{hdOn=false;start2D()}
 function startGL(){
  const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
- const FS=`precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 res,ir;uniform float k,ox,m,ex;uniform vec4 ra,rb;
- vec2 at(vec2 u,vec4 r){return r.xy+vec2(clamp(u.x,ex,1.-ex),clamp(u.y,0.,1.))*r.zw;}
+ const FS=`precision highp float;varying vec2 v;uniform sampler2D a,b;uniform vec2 res,ir;uniform float k,ox,m,ex,ey;uniform vec4 ra,rb;
+ vec2 at(vec2 u,vec4 r){return r.xy+vec2(clamp(u.x,ex,1.-ex),clamp(u.y,ey,1.-ey))*r.zw;}
  vec3 smp(sampler2D t,vec2 u,vec2 o,vec4 r){return vec3(texture2D(t,at(u+o,r)).r,texture2D(t,at(u,r)).g,texture2D(t,at(u-o,r)).b);}
  void main(){float sa=res.x/res.y,ia=ir.x/ir.y;vec2 s=sa>ia?vec2(1.,ia/sa):vec2(sa/ia,1.);
   vec2 u=vec2((1.-s.x)*ox,(1.-s.y)*.5)+v*s;vec2 d=u-.5;u=.5+d/(1.+.03*k);vec2 o=d*(.01*k);u.y=1.-u.y;o.y=-o.y;
@@ -1085,7 +1083,7 @@ function startGL(){
  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);return{t,s:-1}};
  const T=[mk(),mk()];
- const U={};['a','b','res','ir','k','ox','m','ra','rb','ex'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ const U={};['a','b','res','ir','k','ox','m','ra','rb','ex','ey'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
  gl.uniform1i(U.a,0);gl.uniform1i(U.b,1);
  /* put strip s in one of the two texture slots, reusing the one that already holds it */
  const slot=(key,src,keep)=>{if(T[0].s===key)return T[0];if(T[1].s===key)return T[1];const o=T[0]===keep?T[1]:T[0];
@@ -1099,18 +1097,21 @@ function startGL(){
   const lenis=window.__lenis,vel=lenis?lenis.velocity:0;k+=(Math.min(1,Math.abs(vel)/45)-k)*.1;if(k<.001)k=0;
   const i0=Math.floor(f),i1=Math.min(N-1,i0+1);let s0=(i0/PER)|0,s1=(i1/PER)|0;
   if(s0!==wantC||dir!==wantD)want(s0,dir);
-  const sharp=hdOn&&Math.abs(vel)<12&&hdPic.has(i0)&&hdPic.has(i1);
+  const sharp=hdOn&&Math.abs(vel)<12&&hdPic.has(i0/PER|0)&&hdPic.has(i1/PER|0);
   if(sharp!==lastSharp){lastSharp=sharp;dirty=true}
   if(!dirty&&Math.abs(f-lf)<.001&&Math.abs(k-lk)<.002)return;
   let t0,t1,ra,rb,fw,fh,m=f-i0;
-  if(sharp){const p0=hdPic.get(i0),p1=hdPic.get(i1);t0=slot('h'+i0,p0,null);t1=slot('h'+i1,p1,t0);ra=rb=[0,0,1,1];fw=p0.width;fh=p0.height}
+  if(sharp){/* each sharp file is four pictures in a 2x2 grid: draw just the right quarter */
+   const q0=i0/PER|0,q1=i1/PER|0,j0=i0%PER,j1=i1%PER,p0=hdPic.get(q0);
+   t0=slot('h'+q0,p0,null);t1=slot('h'+q1,hdPic.get(q1),t0);
+   ra=[(j0%2)*.5,(j0>>1)*.5,.5,.5];rb=[(j1%2)*.5,(j1>>1)*.5,.5,.5];fw=p0.width/2;fh=p0.height/2}
   else{let c0=i0%PER,c1=i1%PER;
    if(!bm.has(s0)){const r=ready(s0);if(r<0)return;c0=r<s0?PER-1:0;s0=r;s1=s0;c1=c0;m=0}
    else if(!bm.has(s1)){s1=s0;c1=c0;m=0}
    const b=bm.get(s0);t0=slot('d'+s0,b,null);t1=slot('d'+s1,bm.get(s1),t0);ra=[c0/PER,0,1/PER,1];rb=[c1/PER,0,1/PER,1];fw=b.width/PER;fh=b.height}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t0.t);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,t1.t);
   gl.uniform2f(U.res,W,H);gl.uniform2f(U.ir,fw,fh);gl.uniform1f(U.k,k);gl.uniform1f(U.ox,ox);gl.uniform1f(U.m,m);
-  gl.uniform4fv(U.ra,ra);gl.uniform4fv(U.rb,rb);gl.uniform1f(U.ex,.5/fw);
+  gl.uniform4fv(U.ra,ra);gl.uniform4fv(U.rb,rb);gl.uniform1f(U.ex,.5/fw);gl.uniform1f(U.ey,.5/fh);
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);lf=f;lk=k;dirty=false;show()};
  requestAnimationFrame(loop);
  cv.addEventListener('webglcontextlost',e=>{e.preventDefault();stage.classList.remove('glfilm','filming')});
