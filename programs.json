@@ -1,89 +1,118 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "source": "Hack Club events feed (hackclub.com/api/v1/events/rss) and hackathons.hackclub.com",
   "programs": [
+    {
+      "name": "Make it count",
+      "status": "ongoing",
+      "when": "until Jan 1, 2027",
+      "desc": "Make it count — a Hack Club event.",
+      "url": "https://hackclub.com/programs",
+      "image": "img/programs/make-it-count.webp",
+      "fit": "cover"
+    },
+    {
+      "name": "Modrinth",
+      "status": "ongoing",
+      "when": "until Jan 7, 2027",
+      "desc": "Modrinth — a Hack Club event.",
+      "url": "https://jam.modrinth.com"
+    },
     {
       "name": "Haggle",
       "status": "ongoing",
       "when": "until Jan 15, 2027",
-      "desc": "Build machine-learning models that catch fraud in a new challenge each week. Stickers at 5 hours, prizes for the top 3 each week.",
+      "desc": "Haggle — a Hack Club event.",
       "url": "https://haggle.hackclub.com",
       "image": "img/programs/haggle.webp",
       "fit": "cover"
     },
     {
-      "name": "Modrinth jam",
+      "name": "Explorables Challenge",
       "status": "ongoing",
-      "when": "until Jan 7, 2027",
-      "desc": "A jam run with Modrinth, the home of Minecraft mods.",
-      "url": "https://jam.modrinth.com"
+      "when": "",
+      "desc": "Make an explorable, get prizes, top 50 qualify for all-expenses-paid hackathon in San Francisco!",
+      "url": "https://explorables.hackclub.com/?ref=programs",
+      "image": "img/programs/explorables-challenge.webp",
+      "fit": "cover"
     },
     {
-      "name": "Make it count",
+      "name": "Cocoa",
       "status": "ongoing",
-      "when": "until Jan 1, 2027",
-      "desc": "Hack Club's end-of-year program. Details are on the programs page.",
-      "url": "https://hackclub.com/programs"
+      "when": "",
+      "desc": "Website jams across North America!",
+      "url": "https://cocoa.hackclub.com",
+      "image": "img/programs/cocoa.webp",
+      "fit": "cover"
     },
     {
       "name": "advent",
       "status": "ongoing",
       "when": "",
-      "desc": "Daily missions, each released with a guide by a different Hack Clubber.",
+      "desc": "Advent is a series of daily missions! Each day, a new mission and guide is released, each created by a different member of Hack Club!",
       "url": "https://advent.hackclub.com",
       "image": "img/programs/advent.webp",
       "fit": "cover"
     },
     {
-      "name": "TTY",
+      "name": "Tailon",
       "status": "ongoing",
       "when": "",
-      "desc": "Ship terminal apps to win prizes, at the best rates in Hack Club.",
-      "url": "https://tty.hackclub.com",
-      "image": "img/programs/tty.webp",
+      "desc": "🐾 Make animal themed websites, apps, and projects... get animal themed prizes!",
+      "url": "https://tailon.hackclub.com/?utm_source=hackclub.com/programs",
+      "image": "img/programs/tailon.webp",
       "fit": "cover"
     },
     {
       "name": "Cupid",
       "status": "ongoing",
       "when": "",
-      "desc": "Build LÖVE games in a web editor to win prizes.",
-      "url": "https://cupid.hackclub.com",
+      "desc": "Build LÖVE games in our web editor, get prizes!",
+      "url": "https://cupid.hackclub.com?ref=programs-page",
       "image": "img/programs/cupid.webp",
       "fit": "contain"
-    },
-    {
-      "name": "Explorables Challenge",
-      "status": "ongoing",
-      "when": "",
-      "desc": "Make an explorable to win prizes. The top 50 get an all-expenses-paid hackathon in San Francisco.",
-      "url": "https://explorables.hackclub.com",
-      "image": "img/programs/explorables-challenge.webp",
-      "fit": "cover"
-    },
-    {
-      "name": "Battletown",
-      "status": "ongoing",
-      "when": "",
-      "desc": "Make projects, fight bosses, get loot.",
-      "url": "https://battletown.hackclub.com",
-      "image": "img/programs/battletown.webp",
-      "fit": "cover"
     },
     {
       "name": "disposition",
       "status": "ongoing",
       "when": "",
-      "desc": "A You Ship, We Ship built around physical media.",
-      "url": "https://disposition.hackclub.com",
+      "desc": "A physical media based ysws.",
+      "url": "https://disposition.hackclub.com/",
       "image": "img/programs/disposition.webp",
+      "fit": "contain"
+    },
+    {
+      "name": "Battletown",
+      "status": "ongoing",
+      "when": "",
+      "desc": "Make projects Fight bosses Get loot",
+      "url": "https://battletown.hackclub.com",
+      "image": "img/programs/battletown.webp",
+      "fit": "cover"
+    },
+    {
+      "name": "TTY",
+      "status": "ongoing",
+      "when": "",
+      "desc": "Ship terminal apps, get awesome prizes. Best rates in Hack Club to boot!",
+      "url": "https://tty.hackclub.com/?utm_source=hackclub.com/programs",
+      "image": "img/programs/tty.webp",
+      "fit": "cover"
+    },
+    {
+      "name": "Tickets",
+      "status": "ongoing",
+      "when": "",
+      "desc": "Build a project themed around a movie you love, earn tickets to go watch more movies!",
+      "url": "https://tickets.hackclub.com/",
+      "image": "img/programs/tickets.webp",
       "fit": "cover"
     },
     {
       "name": "Fjording it",
       "status": "ongoing",
       "when": "",
-      "desc": "Code 100 hours, then spend a week on a Norwegian fjord in April.",
+      "desc": "Code 100 hours, spend a week on a fjord in Norway this April!",
       "url": "https://fjording.hackclub.com",
       "image": "img/programs/fjording-it.webp",
       "fit": "cover"
@@ -92,8 +121,8 @@
       "name": "Uplink",
       "status": "ongoing",
       "when": "",
-      "desc": "Learn to build hardware, then go to one of six hardware hackathons across the US.",
-      "url": "https://uplink.hackclub.com",
+      "desc": "Learn to build real hardware projects, then join us at one of six hardware hackathons across the US!",
+      "url": "https://uplink.hackclub.com?source=programs",
       "image": "img/programs/uplink.webp",
       "fit": "cover"
     },
@@ -101,7 +130,7 @@
       "name": "CQ",
       "status": "ongoing",
       "when": "",
-      "desc": "Build an amateur-radio project and earn radio prizes.",
+      "desc": "Build a project about amateur radio, like a custom transceiver, or a logger for your computer, and earn radio-related prizes.",
       "url": "https://cq.hackclub.com",
       "image": "img/programs/cq.webp",
       "fit": "cover"
@@ -109,8 +138,8 @@
     {
       "name": "Molten",
       "status": "ongoing",
-      "when": "Feb 2027",
-      "desc": "A Hack Club hackathon in Reykjavík, Iceland.",
+      "when": "",
+      "desc": "Molten is the coziest hackathon around, happening in Reykjavík in February 2027. RSVP now!",
       "url": "https://molten.hackclub.com",
       "image": "img/programs/molten.webp",
       "fit": "cover"
@@ -119,41 +148,34 @@
       "name": "Relive",
       "status": "ongoing",
       "when": "",
-      "desc": "Ship one hour and keep the stream going.",
+      "desc": "ship 1 hour, keep the stream going (and make me come to your city)!",
       "url": "https://relive.hackclub.com"
     },
     {
       "name": "Fellows",
       "status": "ongoing",
       "when": "",
-      "desc": "Spend nine weeks building and getting users, then pitch to VCs in San Francisco.",
+      "desc": "spend 9 weeks building and getting users, then pitch to real VCs in San Francisco",
       "url": "https://fellows.hackclub.com",
       "image": "img/programs/fellows.webp",
       "fit": "cover"
     },
     {
-      "name": "Crossroads",
+      "name": "Dayoneof",
       "status": "ongoing",
       "when": "",
-      "desc": "A five-day train journey across six European cities for 30 teens, collecting stamps for prizes.",
-      "url": "https://crossroads.hackclub.com",
-      "image": "img/programs/crossroads.webp",
+      "desc": "Post a short video every day about anything you’re learning, get stickers, a t-shirt, and an Orpheus plushie!",
+      "url": "https://dayoneof.hackclub.com",
+      "image": "img/programs/dayoneof.webp",
       "fit": "cover"
     },
     {
       "name": "Waypoint",
       "status": "upcoming",
       "when": "Jan 1 – Apr 1, 2027",
-      "desc": "Design a robot's control board, chassis and starter ROS2 package, and Hack Club ships you a real robot.",
-      "url": "https://waypoint.hackclub.com"
-    },
-    {
-      "name": "Cocoa",
-      "status": "upcoming",
-      "when": "",
-      "desc": "Website jams across North America.",
-      "url": "https://cocoa.hackclub.com",
-      "image": "img/programs/cocoa.webp",
+      "desc": "Waypoint — a Hack Club event.",
+      "url": "https://waypoint.hackclub.com/",
+      "image": "img/programs/waypoint.webp",
       "fit": "cover"
     }
   ],
@@ -161,76 +183,98 @@
     {
       "name": "Godawari Hacks 2.0",
       "date": "Dec 26–27, 2026",
-      "where": "Itahari, Nepal",
-      "url": "https://hack.godawari.edu.np"
+      "where": "Īṭahari̇̄, Province 1",
+      "url": "https://hack.godawari.edu.np",
+      "image": "img/hackathons/godawari-hacks-2-0.webp",
+      "fit": "cover"
     },
     {
       "name": "NextGen STEM Hackathon",
       "date": "Dec 26, 2026 – Jan 2, 2027",
       "where": "Online",
-      "url": "https://www.nextgenstem.xyz/"
+      "url": "https://www.nextgenstem.xyz/",
+      "image": "img/hackathons/nextgen-stem-hackathon.webp",
+      "fit": "cover"
     },
     {
       "name": "checkpoint 1 — games for good",
       "date": "Jan 8–10, 2027",
       "where": "Online",
-      "url": "https://checkpointhacks.org/"
-    },
-    {
-      "name": "Sentinel Hacks",
-      "date": "Jan 23, 2027",
-      "where": "Sunnyvale, CA",
-      "url": "https://www.sentinelhacks.tech/"
-    },
-    {
-      "name": "Mango Hacks",
-      "date": "Jan 23, 2027",
-      "where": "Pleasanton, CA",
-      "url": "https://mangohacks.ecily.org"
+      "url": "https://checkpointhacks.org/",
+      "image": "img/hackathons/checkpoint-1-games-for-good.webp",
+      "fit": "cover"
     },
     {
       "name": "Earth Hacks 2027",
       "date": "Jan 23–24, 2027",
-      "where": "San Francisco, CA",
-      "url": "https://earthhacks.dev"
+      "where": "San Francisco, California",
+      "url": "https://earthhacks.dev",
+      "image": "img/hackathons/earth-hacks-2027.webp",
+      "fit": "cover"
+    },
+    {
+      "name": "Mango Hacks",
+      "date": "Jan 23, 2027",
+      "where": "Pleasanton, California",
+      "url": "https://mangohacks.ecily.org",
+      "image": "img/hackathons/mango-hacks.webp",
+      "fit": "cover"
+    },
+    {
+      "name": "Sentinel Hacks",
+      "date": "Jan 23, 2027",
+      "where": "Sunnyvale, California",
+      "url": "https://www.sentinelhacks.tech/",
+      "image": "img/hackathons/sentinel-hacks.webp",
+      "fit": "cover"
     },
     {
       "name": "Beacon Hacks",
       "date": "Jan 30–31, 2027",
-      "where": "Belmont, CA",
-      "url": "https://beaconhacks.com"
+      "where": "Belmont, California",
+      "url": "https://beaconhacks.com",
+      "image": "img/hackathons/beacon-hacks.webp",
+      "fit": "contain"
     },
     {
       "name": "PHANTOM",
       "date": "Feb 12–14, 2027",
-      "where": "Philadelphia, PA",
+      "where": "Philadelphia, Pennsylvania",
       "url": "https://phantom.hackclub.com",
       "image": "img/hackathons/phantom.webp",
-      "fit": "cover"
+      "fit": "contain"
     },
     {
       "name": "Pakistan Hardware Hack 27",
       "date": "Feb 27–28, 2027",
-      "where": "Lahore, Pakistan",
-      "url": "https://teenhacks.org/"
+      "where": "Lahore, Punjab",
+      "url": "https://teenhacks.org/",
+      "image": "img/hackathons/pakistan-hardware-hack-27.webp",
+      "fit": "contain"
     },
     {
       "name": "checkpoint journeys — hanoi",
       "date": "Mar 20, 2027",
-      "where": "Hà Đông, Vietnam",
-      "url": "https://hanoi.checkpointhacks.org/"
+      "where": "Hà Đông, Hà Nội",
+      "url": "https://hanoi.checkpointhacks.org/",
+      "image": "img/hackathons/checkpoint-journeys-hanoi.webp",
+      "fit": "cover"
     },
     {
       "name": "Telos Hacks",
       "date": "Apr 17–18, 2027",
-      "where": "San Francisco, CA",
-      "url": "https://hack.telost.org"
+      "where": "San Francisco, California",
+      "url": "https://hack.telost.org",
+      "image": "img/hackathons/telos-hacks.webp",
+      "fit": "cover"
     },
     {
       "name": "Almaden Hacks",
       "date": "Jun 5, 2027",
-      "where": "San Jose, CA",
-      "url": "https://almadenhacks.com"
+      "where": "San Jose, California",
+      "url": "https://almadenhacks.com",
+      "image": "img/hackathons/almaden-hacks.webp",
+      "fit": "cover"
     }
   ]
 }
