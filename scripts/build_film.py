@@ -49,8 +49,24 @@ with tempfile.TemporaryDirectory() as tmp:
             parts.append(norm)
     lst = tmp / "list.txt"
     lst.write_text("".join(f"file '{p}'\n" for p in parts))
+    raw = tmp / "raw.mp4"
+    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(raw))
+    # where each clip starts, then smooth any join where two clips don't quite meet
+    def frames_in(v):
+        return int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+                                   "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(v)],
+                                  check=True, capture_output=True, text=True).stdout.strip().split(",")[0])
+    joins, at = [], 1
+    for p in parts[:-1]:
+        at += frames_in(p)
+        joins.append(at)
+    pics = tmp / "pics"
+    pics.mkdir()
+    run("ffmpeg", "-v", "error", "-y", "-i", str(raw), str(pics / "%05d.png"))
+    run(sys.executable, str(ROOT / "scripts" / "smooth_joins.py"), str(pics), *map(str, joins))
     joined = tmp / "joined.mp4"
-    run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(joined))
+    run("ffmpeg", "-v", "error", "-y", "-framerate", "24", "-i", str(pics / "%05d.png"),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", str(joined))
     count = int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
                                 "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(joined)],
                                check=True, capture_output=True, text=True).stdout.strip().split(",")[0])

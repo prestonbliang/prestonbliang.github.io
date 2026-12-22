@@ -91,3 +91,16 @@ After that, the same Action makes the sharp 1080p pictures in `frames/h/`: eight
 run an eighth of the film through the Real-ESRGAN upscaler (`scripts/build_hd.py`), which takes
 about half an hour. Big screens load these only around where you are scrolling and show them
 once the scroll settles; until they exist, the site uses `frames/d/`.
+
+The film build also smooths any join where two clips don't quite meet (`scripts/smooth_joins.py`),
+and works out depth and camera motion for every picture (`scripts/build_scene_data.py`, writing
+`frames/z/` and `frames/track.json`). The page uses the depth to put each chapter's headline behind
+things in the scene (the hands, the sprout, the canopy, the hill), and the camera motion to carry the
+words and pieces of each chapter along with the camera.
+
+## The page
+
+Each chapter in `index.html` is a tall empty section you scroll through; what you see lives in a fixed
+layer for that chapter, faded in and moved by the film. Headline layouts are in `SAY` and chapter
+settings (how much of the clip plays while the words are up, whether the headline sits behind things,
+how strongly it follows the camera) are in `CH`, both near the top of the film script.

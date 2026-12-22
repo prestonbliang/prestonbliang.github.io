@@ -9,6 +9,8 @@ on:
       - .github/workflows/build-film.yml
       - scripts/build_film.py
       - scripts/build_hd.py
+      - scripts/smooth_joins.py
+      - scripts/build_scene_data.py
 
 permissions:
   contents: write
@@ -23,9 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q opencv-python-headless numpy
       - name: Build the film
         run: JOINED_OUT=joined.mp4 python3 scripts/build_film.py
+      - name: Depth and camera motion, so the words sit in the scenes
+        run: |
+          pip install -q onnxruntime
+          curl -sSL -o midas.onnx https://github.com/isl-org/MiDaS/releases/download/v2_1/model-small.onnx
+          echo "2d8c6cb8f415229daf1eb041024208e2608c9f98e17c81cc7c6ecb449c56fd58  midas.onnx" | sha256sum -c
+          python3 scripts/build_scene_data.py midas.onnx
       - uses: actions/upload-artifact@v4
         with:
           name: joined
