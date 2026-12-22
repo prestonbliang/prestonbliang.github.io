@@ -478,6 +478,11 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const small=Math.min(innerWidth,innerHeight)<700&&/westviewhackclub\.me$|github\.io$/.test(location.hostname);
 const DIR=small?'frames/m/':'frames/d/',N=968,FPS=24,PER=4,S=Math.ceil(N/PER),DUR=N/FPS;
 const NCH=8,SEG=DUR/NCH,HS=.6;
+/* render size: the film's pictures are 1024 wide (1920 when settled), so drawing at more than one canvas pixel per
+   page pixel only costs the graphics chip. ?q=hi draws at the screen's full sharpness; the page also lowers its own
+   resolution while scrolling if frames start taking too long. ?debug shows the numbers. */
+const QS=new URLSearchParams(location.search),QHI=QS.get('q')==='hi',QLO=QS.get('q')==='lo',DEBUG=QS.has('debug');
+const PERF={ft:[],up:[],js:[],scale:QLO?.6:1,ups:0,skips:0,gpu:''};
 const html=document.documentElement,cv=document.getElementById('film');
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),sm=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
 document.getElementById('poster').style.backgroundImage='url(img/scenes/seed.webp)';
@@ -645,7 +650,8 @@ function initGL(){
  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(3));return t};
- const up=(t,src)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src)};
+ const up=(t,src)=>{const t0=performance.now();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);PERF.up.push(performance.now()-t0);if(PERF.up.length>60)PERF.up.shift();PERF.ups++};
+ try{const x=gl.getExtension('WEBGL_debug_renderer_info');PERF.gpu=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}catch(e){}
  const hdT=mk(),txT=mk(),blank=mk();let txFor=-1,stripW=4096,stripH=576;
  const ztWho=new Map();
  /* upload one decoded strip per frame (two if what's on screen is missing), nearest first */
@@ -661,11 +667,11 @@ function initGL(){
   if(hdPending){up(hdT,hdPending.b);hdPending.b.close&&hdPending.b.close();hdQ=hdPending.q;hdPending=null}}
  const nearest=s=>{if(tex.has(s))return s;for(let d=1;d<S;d++){if(tex.has(s-d))return s-d;if(tex.has(s+d))return s+d}return -1};
  let dpr=1;
- function size(){dpr=Math.min(small?1.5:1.75,devicePixelRatio||1);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);gl.viewport(0,0,cv.width,cv.height)}
+ function size(){dpr=Math.min(QHI?1.75:1,devicePixelRatio||1)*PERF.scale;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);gl.viewport(0,0,cv.width,cv.height)}
  size();
- let drawn=false;
+ let drawn=false,last='';
  return function(st){
-  if(st.resized)size();
+  if(st.resized||st.rescale)size();
   const f=st.f,i0=Math.floor(f),i1=Math.min(N-1,i0+1),s0=(i0/PER)|0,s1=(i1/PER)|0;
   uploads([s0,s1]);
   let A=nearest(s0),B=tex.has(s1)?s1:A,m=f-i0,c0=i0%PER,c1=i1%PER;
@@ -696,16 +702,18 @@ function initGL(){
   const sh=st.shade;gl.uniform4f(U.sh,sh[0],sh[1],Math.max(1,sh[2]),Math.max(1,sh[3]));gl.uniform1f(U.shs,sh[4]);
   const[sx,sy]=fit();gl.uniform2f(U.fitS,sx,sy);gl.uniform2f(U.res,cv.width,cv.height);gl.uniform1f(U.dpr,dpr);
   gl.uniform1f(U.k,st.k);gl.uniform1f(U.ox,OX());
+  const key=[A,B,c0,c1,m.toFixed(3),st.k.toFixed(3),hdMix.toFixed(3),hdQ,zt?zf:-1,tc?tc.ch+':'+tc.fade.toFixed(3)+':'+tc.T.map(v=>v.toFixed(2)).join(',')+':'+tc.rev.toFixed(3):'',sh.map(v=>v.toFixed(1)).join(','),cv.width,txFor].join('|');
+  if(key===last&&!st.resized&&!st.rescale){PERF.skips++;return}last=key;
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(!drawn){drawn=true;html.classList.add('ready')}}}
 
-function init2D(){const cx=cv.getContext('2d');if(!cx)return()=>{};const imgs=new Map();let drawn=false;
- return function(st){if(st.resized){cv.width=W;cv.height=H}
+function init2D(){const cx=cv.getContext('2d',{alpha:false});if(!cx)return()=>{};const imgs=new Map();let drawn=false,lastI=-1;
+ return function(st){if(st.resized){cv.width=Math.round(W*.6);cv.height=Math.round(H*.6);lastI=-1}
   for(const[s,b]of bm){imgs.set(s,b);bm.delete(s);tex.set(s,1)}
   for(const s of imgs.keys())if(Math.abs(s-wantC)>MAXT){imgs.get(s).close?.();imgs.delete(s);tex.delete(s)}
-  const i=Math.min(N-1,Math.round(st.f)),s=(i/PER)|0,im=imgs.get(s);if(!im)return;
+  const i=Math.min(N-1,Math.round(st.f)),s=(i/PER)|0,im=imgs.get(s);if(!im||i===lastI)return;lastI=i;
   const fw=im.width/PER,fh=im.height,[sx,sy]=fit(),ox=OX();
-  const vx=(1-sx)*ox*fw,vy=(1-sy)*.5*fh;cx.drawImage(im,(i%PER)*fw+vx,vy,fw*sx,fh*sy,0,0,W,H);
+  const vx=(1-sx)*ox*fw,vy=(1-sy)*.5*fh;cx.drawImage(im,(i%PER)*fw+vx,vy,fw*sx,fh*sy,0,0,cv.width,cv.height);
   if(!drawn){drawn=true;html.classList.add('ready')}}}
 
 /* ---- chapter pieces that respond to the scroll ---- */
@@ -739,7 +747,8 @@ function layoutPieces(){
 
 /* ---- the loop ---- */
 let lenis=null;
-if(!reduce&&window.Lenis){lenis=new Lenis({lerp:.12,wheelMultiplier:1,touchMultiplier:1.3,smoothWheel:true,anchors:false,autoRaf:false});window.__lenis=lenis}
+/* the page scrolls natively (instant, with your trackpad's own momentum); ?smooth turns the eased scroll back on */
+if(!reduce&&window.Lenis&&QS.has('smooth')){lenis=new Lenis({lerp:.2,wheelMultiplier:1,touchMultiplier:1.3,smoothWheel:true,anchors:false,autoRaf:false});window.__lenis=lenis}
 const go=id=>{const el=document.getElementById(id);if(!el)return;const y=el.offsetTop+(id==='chapel'?el.offsetHeight*.04:0);lenis?lenis.scrollTo(y,{duration:1.6}):scrollTo({top:y,behavior:reduce?'auto':'smooth'})};
 document.addEventListener('click',e=>{const a=e.target.closest('[data-go]');if(a){e.preventDefault();go(a.dataset.go)}});
 const dots=document.getElementById('dots');dots.innerHTML=CH.map((c,i)=>`<button type="button" data-go="${c.id}" aria-label="${secs[i].dataset.name}"><i></i></button>`).join('');
@@ -748,11 +757,23 @@ let resized=true;addEventListener('resize',()=>{geo();resized=true});
 new ResizeObserver(()=>{geo()}).observe(document.querySelector('main'));
 geo();
 let k=0,lastF=-1,still=0,lastY=-1,curDot=-1;
+let fTarget=0,fSm=-1,lastT=0,movingN=0,slowN=0,fastN=0,rescale=false,hud=null,hudT=0;
+if(DEBUG){hud=document.createElement('pre');hud.style.cssText='position:fixed;z-index:99;left:8px;bottom:8px;margin:0;padding:8px 10px;background:rgba(0,0,0,.72);color:#cfe;font:11px/1.45 ui-monospace,monospace;border-radius:8px;pointer-events:none;white-space:pre';document.body.appendChild(hud)}
+const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]},p90=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length*.9)]};
 function frame(t){requestAnimationFrame(frame);
+ const js0=performance.now();
+ if(lastT){const dt=t-lastT;PERF.ft.push(dt);if(PERF.ft.length>120)PERF.ft.shift();
+  /* while the film is moving, lower the render size if frames take too long; raise it again when there's room */
+  if(Math.abs(lastF-fTarget)>.01){movingN++;if(dt>24)slowN++;else if(dt<14)fastN++}
+  if(movingN>=45){if(slowN>movingN*.5&&PERF.scale>.5){PERF.scale=Math.max(.5,PERF.scale*.8);rescale=true}
+   else if(fastN>movingN*.9&&PERF.scale<1){PERF.scale=Math.min(1,PERF.scale*1.12);rescale=true}movingN=slowN=fastN=0}}
+ lastT=t;
  if(lenis)lenis.raf(t);
  const y=lenis?lenis.scroll:scrollY,vel=lenis?lenis.velocity:(y-(lastY<0?y:lastY));lastY=y;
  if(layoutDirty)layoutPieces();
- const f=Math.min(N-1,Math.max(0,filmT(y)*FPS)),dir=f>lastF?1:f<lastF?-1:wantD;
+ /* the film catches up with the scroll within a couple of frames, so mouse-wheel steps don't jerk */
+ fTarget=Math.min(N-1,Math.max(0,filmT(y)*FPS));fSm=fSm<0||lenis?fTarget:fSm+(fTarget-fSm)*.5;if(Math.abs(fTarget-fSm)<.02)fSm=fTarget;
+ const f=fSm,dir=f>lastF?1:f<lastF?-1:wantD;
  still=Math.abs(f-lastF)<.002?still+1:0;lastF=f;
  const s0=(Math.floor(f)/PER)|0;if(s0!==wantC||dir!==wantD)want(s0,dir);
  k+=(Math.min(1,Math.abs(vel)/45)-k)*.1;if(k<.002)k=0;
@@ -769,8 +790,11 @@ function frame(t){requestAnimationFrame(frame);
    const sd=D.shade&&D.shade[i];shade=sd?[...pt(T,sd[0],sd[1]),sd[2]*Math.hypot(T[0],T[3]),sd[3]*Math.hypot(T[0],T[3]),.42*fd]:[0,0,1,1,0]}
   pieces(i,q,fd)}
  if(text&&CH[text.ch].zt<5)zwant(Math.round(f));
- draw({f,k,settled:still>8&&Math.abs(vel)<.2,text,textDirty:textDirty&&fontsOk||resized,shade,resized});
- if(fontsOk)textDirty=false;resized=false;
+ draw({f,k,settled:still>8&&Math.abs(vel)<.2,text,textDirty:textDirty&&fontsOk||resized,shade,resized,rescale});
+ if(fontsOk)textDirty=false;resized=false;rescale=false;
+ PERF.js.push(performance.now()-js0);if(PERF.js.length>120)PERF.js.shift();
+ if(hud&&t-hudT>500){hudT=t;const have=blob.filter(Boolean).length;
+  hud.textContent=`fps ${(1000/Math.max(1,med(PERF.ft))).toFixed(0)}  frame ${med(PERF.ft).toFixed(1)} ms (slow 10%: ${p90(PERF.ft).toFixed(1)})\nscript ${med(PERF.js).toFixed(1)} ms/frame  upload ${med(PERF.up).toFixed(1)} ms (${PERF.ups} so far)\ncanvas ${cv.width}x${cv.height}  scale ${PERF.scale.toFixed(2)}  dpr ${devicePixelRatio}\nfiles ${have}/${S}  on GPU ${tex.size}  depth ${ztex.size}  sharp ${hdOn?(hdQ>=0?'on':'waiting'):'off'}\nscroll ${lenis?'smooth':'native'}  ${draw.name||''}\n${PERF.gpu}`}
  /* progress */
  bar.style.transform=`scaleX(${clamp(y/maxY).toFixed(4)})`;
  let cd=0;for(let i=0;i<NCH;i++)if(y>=tops[i]-H*.3)cd=i;if(cd!==curDot){curDot=cd;dotB.forEach((b,i)=>b.setAttribute('aria-current',i===cd))}}
