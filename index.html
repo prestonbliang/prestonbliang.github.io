@@ -568,12 +568,19 @@ function want(c,d){wantC=c;wantD=d;
  const list=[];for(let k=0;k<=7;k++){const a=c+k*d,b=c-k*d;if(k<=6&&a>=0&&a<S)list.push(a);if(k&&k<=2&&b>=0&&b<S)list.push(b)}
  for(const s of list){if(tex.has(s)||bm.has(s)||dec.has(s))continue;if(!blob[s]){if(live<10)get(s);continue}
   if(dec.size>=2)break;dec.add(s);
-  createImageBitmap(blob[s]).then(b=>{dec.delete(s);if(Math.abs(s-wantC)>9){b.close&&b.close();return}bm.set(s,b);want(wantC,wantD)}).catch(()=>dec.delete(s))}}
+  createImageBitmap(blob[s]).then(b=>{dec.delete(s);if(Math.abs(s-wantC)>9)b.close&&b.close();else bm.set(s,b);want(wantC,wantD)}).catch(()=>{dec.delete(s)})}}
 
-/* ---- depth (frames/z: 16 pictures per file) ---- */
-const ZPER=16,ZS=Math.ceil(N/ZPER),zblob=new Array(ZS),zask=new Uint8Array(ZS),zbm=new Map(),ztex=new Map();
-function zwant(f){const zf=Math.min(ZS-1,(f/ZPER)|0);for(const k of[zf,zf+1,zf-1]){if(k<0||k>=ZS||ztex.has(k)||zbm.has(k)||zask[k])continue;zask[k]=1;
- fetch('frames/z/'+String(k+1).padStart(4,'0')+'.webp').then(r=>r.ok?r.blob():null).then(b=>b&&createImageBitmap(b)).then(b=>{if(b)zbm.set(k,b)}).catch(()=>{})}}
+/* ---- depth (frames/z) and motion between pictures (frames/v): 16 to a file ----
+   Motion is what keeps slow scrolling smooth: any moment between two pictures is drawn by moving both along it,
+   instead of fading one into the other. */
+const ZPER=16,ZS=Math.ceil(N/ZPER);
+function sheets(dir,keep){const blobs=new Map(),busy=new Set(),bms=new Map(),texs=new Map(),miss=new Set();
+ const load=k=>{if(k<0||k>=ZS||texs.has(k)||bms.has(k)||busy.has(k)||miss.has(k))return;busy.add(k);
+  (blobs.has(k)?Promise.resolve(blobs.get(k)):fetch(dir+String(k+1).padStart(4,'0')+'.webp').then(r=>{if(r.ok)return r.blob();miss.add(k);return null}))
+  .then(b=>{if(!b)return null;blobs.set(k,b);return createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'})}).then(b=>{if(b)bms.set(k,b)}).catch(()=>{}).finally(()=>busy.delete(k))};
+ return{keep,bms,texs,want(f,d){const c=Math.min(ZS-1,(f/ZPER)|0);load(c);load(c+d);load(c-d);if(keep>4)load(c+2*d)}}}
+const zs=sheets('frames/z/',4),vs=sheets('frames/v/',6);
+let VSC=null;fetch('frames/motion.json').then(r=>r.ok?r.json():null).then(d=>{if(d&&d.s&&d.s.length===N)VSC=d.s}).catch(()=>{});
 
 /* ---- sharp pictures (frames/h: 4 per file, 2x2), only once the scroll has settled ---- */
 let hdOn=!small&&!reduce&&W*Math.min(2,devicePixelRatio||1)>=1400,hdQ=-1,hdBusy=false,hdMix=0,hdFail=0;
@@ -609,7 +616,7 @@ if(!draw){html.classList.add('nogl');draw=init2D()}
 function initGL(){
  const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
  const FS=`precision highp float;varying vec2 v;
- uniform sampler2D a,b,hd,zt,tx;uniform vec2 res,fitS;uniform float k,ox,m,ex,ey,hdm,zok,zpl,mode,fade,dpr,rev,shs;
+ uniform sampler2D a,b,hd,zt,tx,vt;uniform vec4 rv;uniform float vsc,hdd;uniform vec2 res,fitS;uniform float k,ox,m,ex,ey,hdm,zok,zpl,mode,fade,dpr,rev,shs;
  uniform vec4 ra,rb,rh,rz,sh;uniform vec3 tint,T0,T1;
  vec2 at(vec2 u,vec4 r){return r.xy+vec2(clamp(u.x,ex,1.-ex),clamp(u.y,ey,1.-ey))*r.zw;}
  vec3 smp(sampler2D t,vec2 u,vec2 o,vec4 r){if(k<.01)return texture2D(t,at(u,r)).rgb;return vec3(texture2D(t,at(u+o,r)).r,texture2D(t,at(u,r)).g,texture2D(t,at(u-o,r)).b);}
@@ -617,8 +624,12 @@ function initGL(){
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
  void main(){
   vec2 u=vec2((1.-fitS.x)*ox,(1.-fitS.y)*.5)+v*fitS;vec2 d=u-.5;u=.5+d/(1.+.03*k);vec2 o=d*(.01*k);u.y=1.-u.y;o.y=-o.y;
-  vec3 c=mix(smp(a,u,o,ra),smp(b,u,o,rb),m);
-  if(hdm>.001)c=mix(c,texture2D(hd,at(u,rh)).rgb,hdm);
+  vec2 F=vec2(0.);                                                 /* how far this spot moves by the next picture */
+  if(vsc>0.){vec2 q=clamp(u,vec2(.0040,.0070),vec2(.9960,.9930))*rv.zw;
+   F=vec2(texture2D(vt,rv.xy+q).r,texture2D(vt,rv.xy+vec2(rv.z,0.)+q).r);F=(F*255.-128.)/127.*vsc*vec2(1.,1.7778);}
+  vec3 c=mix(smp(a,u-F*m,o,ra),smp(b,u+F*(1.-m),o,rb),m);
+  vec2 uh=u-F*hdd;                                                /* the same spot in the nearest whole picture */
+  if(hdm>.001)c=mix(c,texture2D(hd,at(uh,rh)).rgb,hdm);
   vec2 sc=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr;          /* this pixel, in page pixels from the top left */
   vec2 vp=res/dpr;
   if(shs>.001){vec2 q=(sc-sh.xy)/sh.zw;c*=1.-shs*exp(-dot(q,q)*1.6);}
@@ -628,7 +639,7 @@ function initGL(){
    if(tu.x>0.&&tu.x<1.&&tu.y>0.&&tu.y<1.){
     vec2 tt=texture2D(tx,tu).rg;float L=tt.r,G=tt.g;
     float occ=1.;
-    if(zok>.5&&zpl<5.){float z=texture2D(zt,rz.xy+clamp(u,0.,1.)*rz.zw).r;occ=smoothstep(zpl+.07,zpl-.07,z);}
+    if(zok>.5&&zpl<5.){float z=texture2D(zt,rz.xy+clamp(uh,0.,1.)*rz.zw).r;occ=smoothstep(zpl+.07,zpl-.07,z);}
     float lum=dot(c,vec3(.299,.587,.114));
     if(mode<.5){c*=1.-G*.38*fade*occ;c=mix(c,tint*(.9+.22*lum),L*occ*fade*.97);}
     else if(mode<1.5){vec3 paint=vec3(.42,.17,.1);float pa=L*fade*.93;c=mix(c,c*paint*1.7,pa);}
@@ -644,8 +655,8 @@ function initGL(){
  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
  gl.useProgram(pr);const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
- const U={};['a','b','hd','zt','tx','res','fitS','k','ox','m','ex','ey','hdm','zok','zpl','mode','fade','dpr','rev','shs','ra','rb','rh','rz','sh','tint','T0','T1'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
- [['a',0],['b',1],['hd',2],['zt',3],['tx',4]].forEach(([n,i])=>gl.uniform1i(U[n],i));
+ const U={};['a','b','hd','zt','tx','res','fitS','k','ox','m','ex','ey','hdm','zok','zpl','mode','fade','dpr','rev','shs','ra','rb','rh','rz','sh','tint','T0','T1','vt','rv','vsc','hdd'].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ [['a',0],['b',1],['hd',2],['zt',3],['tx',4],['vt',5]].forEach(([n,i])=>gl.uniform1i(U[n],i));
  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE));
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -653,7 +664,10 @@ function initGL(){
  const up=(t,src)=>{const t0=performance.now();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);PERF.up.push(performance.now()-t0);if(PERF.up.length>60)PERF.up.shift();PERF.ups++};
  try{const x=gl.getExtension('WEBGL_debug_renderer_info');PERF.gpu=x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}catch(e){}
  const hdT=mk(),txT=mk(),blank=mk();let txFor=-1,stripW=4096,stripH=576;
- const ztWho=new Map();
+ const sheetUp=(sh,c)=>{for(const[k,b]of sh.bms){let t;if(sh.texs.size>=sh.keep){let far=-1,fd=-1;for(const j of sh.texs.keys())if(Math.abs(j-c)>fd){fd=Math.abs(j-c);far=j}
+   if(Math.abs(k-c)>=fd){b.close&&b.close();sh.bms.delete(k);continue}t=sh.texs.get(far);sh.texs.delete(far)}else t=mk();
+   up(t,b);b.close&&b.close();sh.bms.delete(k);sh.texs.set(k,t);break}};
+ gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
  /* upload one decoded strip per frame (two if what's on screen is missing), nearest first */
  function uploads(need){let n=0;
   const keys=[...bm.keys()].sort((x,y)=>Math.abs(x-wantC)-Math.abs(y-wantC));
@@ -662,8 +676,7 @@ function initGL(){
    let t=tex.get(s);
    if(!t){if(tex.size>=MAXT){let far=-1,fd=-1;for(const k of tex.keys()){const dd=Math.abs(k-wantC)+(Math.sign(k-wantC)===-wantD?2:0);if(dd>fd){fd=dd;far=k}}t=tex.get(far);tex.delete(far)}else t=mk()}
    up(t,b);stripW=b.width;stripH=b.height;b.close&&b.close();tex.set(s,t);n++}
-  for(const[k,b]of zbm){let t=ztex.get(k);if(!t){if(ztex.size>=4){const far=[...ztex.keys()].sort((x,y)=>Math.abs(y-wantC*4/ZPER)-Math.abs(x-wantC*4/ZPER))[0];t=ztex.get(far);ztex.delete(far)}else t=mk()}
-   up(t,b);b.close&&b.close();zbm.delete(k);ztex.set(k,t);break}
+  const zc=wantC*PER/ZPER;sheetUp(vs,zc);sheetUp(zs,zc);
   if(hdPending){up(hdT,hdPending.b);hdPending.b.close&&hdPending.b.close();hdQ=hdPending.q;hdPending=null}}
  const nearest=s=>{if(tex.has(s))return s;for(let d=1;d<S;d++){if(tex.has(s-d))return s-d;if(tex.has(s+d))return s+d}return -1};
  let dpr=1;
@@ -676,7 +689,10 @@ function initGL(){
   uploads([s0,s1]);
   let A=nearest(s0),B=tex.has(s1)?s1:A,m=f-i0,c0=i0%PER,c1=i1%PER;
   if(A<0)return;
-  if(A!==s0){c0=A<s0?PER-1:0;B=A;c1=c0;m=0}else if(B!==s1){B=A;c1=c0;m=0}
+  let whole=true;if(A!==s0){c0=A<s0?PER-1:0;B=A;c1=c0;m=0;whole=false}else if(B!==s1){B=A;c1=c0;m=0;whole=false}
+  const vf=(i0/ZPER)|0,vj=i0%ZPER,vt=whole&&VSC?vs.texs.get(vf):null;
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,vt||blank);
+  gl.uniform4f(U.rv,(vj%4)/4,(vj>>2)/4,.125,.25);gl.uniform1f(U.vsc,vt?VSC[i0]:0);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex.get(A));gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,tex.get(B));
   const fw=stripW/PER;
   gl.uniform4f(U.ra,c0/PER,0,1/PER,1);gl.uniform4f(U.rb,c1/PER,0,1/PER,1);gl.uniform1f(U.m,m);
@@ -688,7 +704,7 @@ function initGL(){
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,hdT);
   const j=ir%PER;gl.uniform4f(U.rh,(j%2)*.5,(j>>1)*.5,.5,.5);gl.uniform1f(U.hdm,hdMix);
   /* depth for this picture */
-  const zf=(ir/ZPER)|0,zj=ir%ZPER,zt=ztex.get(zf);
+  const zf=(ir/ZPER)|0,zj=ir%ZPER,zt=zs.texs.get(zf);gl.uniform1f(U.hdd,f-ir);
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,zt||blank);
   gl.uniform4f(U.rz,(zj%4)/4,(zj>>2)/4,.25,.25);gl.uniform1f(U.zok,zt?1:0);
   /* headline */
@@ -702,7 +718,7 @@ function initGL(){
   const sh=st.shade;gl.uniform4f(U.sh,sh[0],sh[1],Math.max(1,sh[2]),Math.max(1,sh[3]));gl.uniform1f(U.shs,sh[4]);
   const[sx,sy]=fit();gl.uniform2f(U.fitS,sx,sy);gl.uniform2f(U.res,cv.width,cv.height);gl.uniform1f(U.dpr,dpr);
   gl.uniform1f(U.k,st.k);gl.uniform1f(U.ox,OX());
-  const key=[A,B,c0,c1,m.toFixed(3),st.k.toFixed(3),hdMix.toFixed(3),hdQ,zt?zf:-1,tc?tc.ch+':'+tc.fade.toFixed(3)+':'+tc.T.map(v=>v.toFixed(2)).join(',')+':'+tc.rev.toFixed(3):'',sh.map(v=>v.toFixed(1)).join(','),cv.width,txFor].join('|');
+  const key=[A,B,c0,c1,m.toFixed(3),st.k.toFixed(3),hdMix.toFixed(3),hdQ,zt?zf:-1,vt?1:0,tc?tc.ch+':'+tc.fade.toFixed(3)+':'+tc.T.map(v=>v.toFixed(2)).join(',')+':'+tc.rev.toFixed(3):'',sh.map(v=>v.toFixed(1)).join(','),cv.width,txFor].join('|');
   if(key===last&&!st.resized&&!st.rescale){PERF.skips++;return}last=key;
   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   if(!drawn){drawn=true;html.classList.add('ready')}}}
@@ -711,9 +727,11 @@ function init2D(){const cx=cv.getContext('2d',{alpha:false});if(!cx)return()=>{}
  return function(st){if(st.resized){cv.width=Math.round(W*.6);cv.height=Math.round(H*.6);lastI=-1}
   for(const[s,b]of bm){imgs.set(s,b);bm.delete(s);tex.set(s,1)}
   for(const s of imgs.keys())if(Math.abs(s-wantC)>MAXT){imgs.get(s).close?.();imgs.delete(s);tex.delete(s)}
-  const i=Math.min(N-1,Math.round(st.f)),s=(i/PER)|0,im=imgs.get(s);if(!im||i===lastI)return;lastI=i;
+  const kk=Math.round(st.f*8)/8,i=Math.min(N-1,Math.floor(kk)),fr=kk-i,s=(i/PER)|0,im=imgs.get(s);if(!im||kk===lastI)return;lastI=kk;
+  const n1=Math.min(N-1,i+1),im1=fr?imgs.get((n1/PER)|0):null;
   const fw=im.width/PER,fh=im.height,[sx,sy]=fit(),ox=OX();
   const vx=(1-sx)*ox*fw,vy=(1-sy)*.5*fh;cx.drawImage(im,(i%PER)*fw+vx,vy,fw*sx,fh*sy,0,0,cv.width,cv.height);
+  if(im1){cx.globalAlpha=fr;cx.drawImage(im1,(n1%PER)*fw+vx,vy,fw*sx,fh*sy,0,0,cv.width,cv.height);cx.globalAlpha=1}
   if(!drawn){drawn=true;html.classList.add('ready')}}}
 
 /* ---- chapter pieces that respond to the scroll ---- */
@@ -757,12 +775,12 @@ let resized=true;addEventListener('resize',()=>{geo();resized=true});
 new ResizeObserver(()=>{geo()}).observe(document.querySelector('main'));
 geo();
 let k=0,lastF=-1,still=0,lastY=-1,curDot=-1;
-let fTarget=0,fSm=-1,lastT=0,movingN=0,slowN=0,fastN=0,rescale=false,hud=null,hudT=0;
+let dtms=16.7,fTarget=0,fSm=-1,lastT=0,movingN=0,slowN=0,fastN=0,rescale=false,hud=null,hudT=0;
 if(DEBUG){hud=document.createElement('pre');hud.style.cssText='position:fixed;z-index:99;left:8px;bottom:8px;margin:0;padding:8px 10px;background:rgba(0,0,0,.72);color:#cfe;font:11px/1.45 ui-monospace,monospace;border-radius:8px;pointer-events:none;white-space:pre';document.body.appendChild(hud)}
 const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[s.length>>1]},p90=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length*.9)]};
 function frame(t){requestAnimationFrame(frame);
  const js0=performance.now();
- if(lastT){const dt=t-lastT;PERF.ft.push(dt);if(PERF.ft.length>120)PERF.ft.shift();
+ if(lastT){const dt=t-lastT;dtms=Math.min(50,dt);PERF.ft.push(dt);if(PERF.ft.length>120)PERF.ft.shift();
   /* while the film is moving, lower the render size if frames take too long; raise it again when there's room */
   if(Math.abs(lastF-fTarget)>.01){movingN++;if(dt>24)slowN++;else if(dt<14)fastN++}
   if(movingN>=45){if(slowN>movingN*.5&&PERF.scale>.5){PERF.scale=Math.max(.5,PERF.scale*.8);rescale=true}
@@ -772,7 +790,7 @@ function frame(t){requestAnimationFrame(frame);
  const y=lenis?lenis.scroll:scrollY,vel=lenis?lenis.velocity:(y-(lastY<0?y:lastY));lastY=y;
  if(layoutDirty)layoutPieces();
  /* the film catches up with the scroll within a couple of frames, so mouse-wheel steps don't jerk */
- fTarget=Math.min(N-1,Math.max(0,filmT(y)*FPS));fSm=fSm<0||lenis?fTarget:fSm+(fTarget-fSm)*.5;if(Math.abs(fTarget-fSm)<.02)fSm=fTarget;
+ fTarget=Math.min(N-1,Math.max(0,filmT(y)*FPS));fSm=fSm<0||lenis?fTarget:fSm+(fTarget-fSm)*(1-Math.pow(.5,dtms/16.7));if(Math.abs(fTarget-fSm)<.004)fSm=fTarget;
  const f=fSm,dir=f>lastF?1:f<lastF?-1:wantD;
  still=Math.abs(f-lastF)<.002?still+1:0;lastF=f;
  const s0=(Math.floor(f)/PER)|0;if(s0!==wantC||dir!==wantD)want(s0,dir);
@@ -789,12 +807,12 @@ function frame(t){requestAnimationFrame(frame);
   if(!text||fd>text.fade){text={ch:i,fade:fd,T,rev:sm(0,.32,q)};
    const sd=D.shade&&D.shade[i];shade=sd?[...pt(T,sd[0],sd[1]),sd[2]*Math.hypot(T[0],T[3]),sd[3]*Math.hypot(T[0],T[3]),.42*fd]:[0,0,1,1,0]}
   pieces(i,q,fd)}
- if(text&&CH[text.ch].zt<5)zwant(Math.round(f));
+ zs.want(Math.round(f),dir);vs.want(f,dir);
  draw({f,k,settled:still>8&&Math.abs(vel)<.2,text,textDirty:textDirty&&fontsOk||resized,shade,resized,rescale});
  if(fontsOk)textDirty=false;resized=false;rescale=false;
  PERF.js.push(performance.now()-js0);if(PERF.js.length>120)PERF.js.shift();
  if(hud&&t-hudT>500){hudT=t;const have=blob.filter(Boolean).length;
-  hud.textContent=`fps ${(1000/Math.max(1,med(PERF.ft))).toFixed(0)}  frame ${med(PERF.ft).toFixed(1)} ms (slow 10%: ${p90(PERF.ft).toFixed(1)})\nscript ${med(PERF.js).toFixed(1)} ms/frame  upload ${med(PERF.up).toFixed(1)} ms (${PERF.ups} so far)\ncanvas ${cv.width}x${cv.height}  scale ${PERF.scale.toFixed(2)}  dpr ${devicePixelRatio}\nfiles ${have}/${S}  on GPU ${tex.size}  depth ${ztex.size}  sharp ${hdOn?(hdQ>=0?'on':'waiting'):'off'}\nscroll ${lenis?'smooth':'native'}  ${draw.name||''}\n${PERF.gpu}`}
+  hud.textContent=`fps ${(1000/Math.max(1,med(PERF.ft))).toFixed(0)}  frame ${med(PERF.ft).toFixed(1)} ms (slow 10%: ${p90(PERF.ft).toFixed(1)})\nscript ${med(PERF.js).toFixed(1)} ms/frame  upload ${med(PERF.up).toFixed(1)} ms (${PERF.ups} so far)\ncanvas ${cv.width}x${cv.height}  scale ${PERF.scale.toFixed(2)}  dpr ${devicePixelRatio}\nfiles ${have}/${S}  on GPU ${tex.size}  depth ${zs.texs.size}  motion ${VSC?vs.texs.size:'off'}  sharp ${hdOn?(hdQ>=0?'on':'waiting'):'off'}\nscroll ${lenis?'smooth':'native'}  ${draw.name||''}\n${PERF.gpu}`}
  /* progress */
  bar.style.transform=`scaleX(${clamp(y/maxY).toFixed(4)})`;
  let cd=0;for(let i=0;i<NCH;i++)if(y>=tops[i]-H*.3)cd=i;if(cd!==curDot){curDot=cd;dotB.forEach((b,i)=>b.setAttribute('aria-current',i===cd))}}

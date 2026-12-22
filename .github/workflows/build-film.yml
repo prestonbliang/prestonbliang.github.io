@@ -11,6 +11,7 @@ on:
       - scripts/build_hd.py
       - scripts/smooth_joins.py
       - scripts/build_scene_data.py
+      - scripts/build_motion.py
 
 permissions:
   contents: write
@@ -36,6 +37,8 @@ jobs:
           curl -sSL -o midas.onnx https://github.com/isl-org/MiDaS/releases/download/v2_1/model-small.onnx
           echo "2d8c6cb8f415229daf1eb041024208e2608c9f98e17c81cc7c6ecb449c56fd58  midas.onnx" | sha256sum -c
           python3 scripts/build_scene_data.py midas.onnx
+      - name: Motion between pictures, so slow scrolling stays smooth
+        run: python3 scripts/build_motion.py
       - uses: actions/upload-artifact@v4
         with:
           name: joined

@@ -104,3 +104,8 @@ Each chapter in `index.html` is a tall empty section you scroll through; what yo
 layer for that chapter, faded in and moved by the film. Headline layouts are in `SAY` and chapter
 settings (how much of the clip plays while the words are up, whether the headline sits behind things,
 how strongly it follows the camera) are in `CH`, both near the top of the film script.
+
+`scripts/build_motion.py` measures how everything moves from each picture to the next (`frames/v/`
+and `frames/motion.json`). The page moves both pictures along that motion to draw any moment in
+between, so the film stays smooth however slowly you scroll. Add `?debug` to the address to see
+frame rate and loading numbers.
